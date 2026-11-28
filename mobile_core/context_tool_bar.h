@@ -112,6 +112,18 @@ public:
             gear->setToolTip(gear->accessibleName());
             layout->addWidget(gear);
         }
+        auto *close=new QToolButton(this);
+        close->setObjectName(QStringLiteral("mobileContextReturnTool"));
+        close->setText(QString(QChar(0x00d7)));
+        close->setAccessibleName(QObject::tr("Return to previous tool"));
+        close->setToolTip(close->accessibleName());
+        close->setFixedSize(40,40);
+        close->setStyleSheet(QStringLiteral("font-size:20px;"));
+        connect(close,&QToolButton::clicked,this,[this]() {
+            const auto restore=returnToPreviousTool;
+            if(restore)restore();
+        });
+        layout->addWidget(close);
         m_sync=new QTimer(this);
         // Native transform updates can be expensive; never poll the entire
         // options widget tree at nearly six times per second.
@@ -140,6 +152,7 @@ public:
         return false;
     }
 
+    std::function<void()> returnToPreviousTool;
     std::function<void(QWidget *)> chooseTool;
     std::function<void(QWidget *)> openTextFormatting;
     std::function<void(bool,QWidget *)> chooseFillResource;

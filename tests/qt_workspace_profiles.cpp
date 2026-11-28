@@ -51,6 +51,8 @@ int main(int argc,char **argv)
     settings.setValue(artworkKey,QStringList{QStringLiteral("#ff445566")});
     settings.setValue(QStringLiteral("MobileStudio/fadeSphere"),false);
     settings.setValue(QStringLiteral("MobileStudio/fadeToolbars"),false);
+    settings.setValue(QStringLiteral("MobileStudio/showColorWheel"),false);
+    settings.setValue(QStringLiteral("MobileStudio/showLightingSphere"),false);
     const auto preset=capturePreset(settings,folded);
     settings.setValue(historyKey,false);
     settings.setValue(touchKey,QStringLiteral("changed"));
@@ -63,6 +65,11 @@ int main(int argc,char **argv)
 
     if(settings.value(QStringLiteral("MobileStudio/fadeSphere"),true).toBool() ||
        settings.value(QStringLiteral("MobileStudio/fadeToolbars"),true).toBool())return 35;
+    if(settings.value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool() ||
+       settings.value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool())return 37;
+    const auto colorDefaults=twoToolbarPreset().value(QStringLiteral("preferences")).toMap();
+    if(!colorDefaults.value(QStringLiteral("MobileStudio/showColorWheel")).toBool() ||
+       !colorDefaults.value(QStringLiteral("MobileStudio/showLightingSphere")).toBool())return 38;
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,files.path());
     QCoreApplication::setOrganizationName(QStringLiteral("KritaWorkspaceTest"));

@@ -177,7 +177,8 @@ public:
                 colors.setColor(QPalette::Button,QColor(38,46,55,160));
                 slider->setPalette(colors);
                 slider->setStyleSheet(QStringLiteral(
-                    "QAbstractSpinBox{background:transparent;border:0;padding:0 3px;font-size:11px;}"));
+                    "QAbstractSpinBox{background:transparent;border:1px solid #9299a5;border-radius:4px;"
+                    "padding:0 3px;font-size:11px;}"));
             }
         }
         details->addLayout(sizeAndOpacity);

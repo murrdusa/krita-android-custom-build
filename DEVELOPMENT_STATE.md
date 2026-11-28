@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 28 — default color panels, slider borders and tool return
+
+- The floating color wheel and lighting sphere start visible on a canvas by default. Existing toggle commands persist explicit hide/show choices; Home and Canvas Only hide them temporarily without discarding those choices. Named presets include the visibility preferences. Automatic restoration does not run user toggle actions or dismiss other tool panels.
+- Compact Size/Opacity controls have a thin neutral outline inside their existing fixed-height boxes; labels, accessible names and compact top-row sizing are preserved.
+- The bottom contextual tool bar has an always-reachable X outside its scrolling options. It restores the registered tool active before entering the tool menu, or Brush if that tool is absent/already active. Native tool deactivation owns Apply/Cancel behavior; no extra selection clearing or document edits are introduced. Brush mode/eraser indicators refresh on return, and document changes clear stale return history.
+- Three Qt regressions under AddressSanitizer pass (tool-return history, workspace defaults/preset preservation, sphere interactions/fading). Final Android build pending; phone behavior remains unverified. No APK upload requested.
+
 ## November 28 — compact top sliders, bounded Layers and lasso preview
 
 - Idle opacity now defaults to 50% (existing explicit opacity choices remain respected). The two-toolbar preset also records 50% as its default.

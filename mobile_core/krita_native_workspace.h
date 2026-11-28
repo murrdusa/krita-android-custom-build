@@ -90,6 +90,7 @@
 #include "native_command_layout.h"
 #include "idle_fade.h"
 #include "context_tool_bar.h"
+#include "tool_return.h"
 #include "finger_pressure_calibration.h"
 
 class MobileKritaNativeWorkspace final : public QObject
@@ -160,6 +161,11 @@ public:
         connect(contextRefresh,&QTimer::timeout,this,
                 [this]() {syncContextToolBar();});
         if(auto *tools=KoToolManager::instance()) {
+            m_toolReturn.changed(tools->activeToolId(),false,true);
+            connect(tools,&KoToolManager::changedTool,this,[this,tools](KoCanvasController *controller) {
+                if(controller==tools->activeCanvasController())
+                    m_toolReturn.changed(tools->activeToolId(),m_contextToolBar && m_contextToolBar->isVisible(),m_returningTool);
+            });
             connect(tools,&KoToolManager::aboutToChangeTool,this,
                     [this,tools](KoCanvasController *controller) {
                 if(controller!=tools->activeCanvasController())return;
@@ -183,6 +189,7 @@ public:
             QObject::connect(root,&QStackedWidget::currentChanged,this,
                              [this,root=QPointer<MobileNativeViewStack>(root)](int) {
                 if(!root)return;
+                m_toolReturn.clear();
                 armEyedropper(false);
                 if(m_colorPopup)m_colorPopup->close();
                 MobileToolBrowser::dismiss(m_host);
@@ -358,6 +365,7 @@ public:
         m_layerWidth=qBound(64,settings.value(prefix+QStringLiteral("layerWidth"),76).toInt(),138);
         m_layerHeight=qBound(25,settings.value(prefix+QStringLiteral("layerHeight"),100).toInt(),100);
         m_legacyLayerCorner=settings.contains(prefix+QStringLiteral("layerCorner"));
+        syncColorPanels();
         syncLayersVisibility();
         updateBrushSliders();
         raiseOverlays();
@@ -525,21 +533,34 @@ public:
         else wakePanel(m_sphere);
     }
 
+    void closeContextTool()
+    {
+        if(!m_engine.hasDocument())return;
+        QStringList available;
+        for(const auto &tool:m_engine.tools())available.append(tool.id);
+        const QString target=m_toolReturn.take(m_engine.activeTool(),available);
+        MobileToolBrowser::dismiss(m_host);
+        const QPointer<MobileKritaNativeWorkspace> self(this);
+        m_returningTool=true;
+        const bool restored=!target.isEmpty() && m_engine.selectTool(target);
+        if(!self)return;
+        if(!restored)m_engine.freehandBrush();
+        if(!self)return;
+        m_returningTool=false;
+        syncBrushModes();
+        syncContextToolBar();
+    }
+
     void toggleLightingSphere()
     {
         auto *canvas=m_host?m_host->nativeCanvas():nullptr;
         if(!canvas || !m_engine.hasDocument() || m_canvasOnly)return;
-        if(!m_sphere) {
-            m_sphere=new MobileLightingSphere(canvas);
-            m_sphere->onColor=[this](const QColor &color) {
-                sampleLightingSphere(color);
-            };
-            m_sphere->setAccessibleDescription(tr("Tap to sample color. Hold for lighting settings."));
-            m_sphere->onHold=[this]() {toggleColor(m_sphere);};
-            if(m_colorPicker)m_colorPicker->setFloatingSphere(m_sphere);
-        }
-        if(m_sphere->isVisible())m_sphere->hide();
-        else {
+        if(!ensureLightingSphere())return;
+        if(m_sphere->isVisible()) {
+            QSettings().setValue(QStringLiteral("MobileStudio/showLightingSphere"),false);
+            m_sphere->hide();
+        } else {
+            QSettings().setValue(QStringLiteral("MobileStudio/showLightingSphere"),true);
             m_lighting.apply(m_sphere);
             showOverlay(m_sphere);
         }
@@ -560,10 +581,12 @@ public:
             return;
         }
         if(m_color && m_color->isVisible()) {
+            QSettings().setValue(QStringLiteral("MobileStudio/showColorWheel"),false);
             m_color->hide();
             return;
         }
         if(!ensureColorPanel())return;
+        QSettings().setValue(QStringLiteral("MobileStudio/showColorWheel"),true);
         m_color->refresh();
         showOverlay(m_color);
     }
@@ -572,8 +595,11 @@ public:
     {
         if(!m_host || !m_engine.hasDocument())return;
         QTimer::singleShot(0,this,[this,opener=QPointer<QWidget>(opener)]() {
-            if(m_host)MobileToolBrowser::toggle(m_engine,m_host,
-                opener?opener.data():m_contextToolOpener.data(),m_toolsAction);
+            if(m_host) {
+                m_toolReturn.enterMenu(m_engine.activeTool());
+                MobileToolBrowser::toggle(m_engine,m_host,
+                    opener?opener.data():m_contextToolOpener.data(),m_toolsAction);
+            }
         });
     }
 
@@ -1615,6 +1641,7 @@ public:
             hidePanels();
             return;
         }
+        syncColorPanels();
         syncSelectionDismissButton();
         syncCloneSourceButton();
         syncLayersVisibility();
@@ -1658,6 +1685,7 @@ public:
         m_canvasOnly=enabled;
         if(enabled)hidePanels();
         else {
+            syncColorPanels();
             syncLayersVisibility();
             updateBrushSliders();
             syncContextToolBar();
@@ -1775,6 +1803,7 @@ private:
             if(manager->inputManager())
                 QMetaObject::invokeMethod(manager->inputManager(),"profileChanged",Qt::QueuedConnection);
         if(m_toolbarLayout)m_toolbarLayout->reloadSettings();
+        syncColorPanels();
         updateCanvasBackProtection();
         syncEyedropper();
         placeDrawingOverlays();
@@ -2214,6 +2243,41 @@ private:
         if(target!=m_textFormatOpener)dismiss(m_textFormatting,m_optionsAction);
     }
 
+    void syncColorPanels()
+    {
+        if(!m_host || !m_engine.hasDocument() || m_canvasOnly)return;
+        const QSettings settings;
+        if(settings.value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool()) {
+            if(ensureColorPanel() && !m_color->isVisible()) {
+                m_color->refresh();
+                m_color->show();
+                m_color->raise();
+            }
+        } else if(m_color)m_color->hide();
+        if(settings.value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool()) {
+            if(ensureLightingSphere() && !m_sphere->isVisible()) {
+                m_lighting.apply(m_sphere);
+                m_sphere->show();
+                m_sphere->raise();
+            }
+        } else if(m_sphere)m_sphere->hide();
+    }
+
+    bool ensureLightingSphere()
+    {
+        if(m_sphere)return true;
+        auto *canvas=m_host?m_host->nativeCanvas():nullptr;
+        if(!canvas)return false;
+        m_sphere=new MobileLightingSphere(canvas);
+        m_sphere->onColor=[this](const QColor &color) {
+            sampleLightingSphere(color);
+        };
+        m_sphere->setAccessibleDescription(tr("Tap to sample color. Hold for lighting settings."));
+        m_sphere->onHold=[this]() {toggleColor(m_sphere);};
+        if(m_colorPicker)m_colorPicker->setFloatingSphere(m_sphere);
+        return true;
+    }
+
     bool ensureColorPanel()
     {
         if(m_color)return true;
@@ -2350,6 +2414,7 @@ private:
         if(!m_contextToolBar) {
             m_contextToolBar=new MobileContextToolBar(canvas,m_optionsAction);
             m_contextToolOpener=m_contextToolBar->toolButton();
+            m_contextToolBar->returnToPreviousTool=[this]() {closeContextTool();};
             m_contextToolBar->chooseTool=[this](QWidget *opener) {chooseTool(opener);};
             m_contextToolBar->chooseFillResource=[this](bool gradient,QWidget *anchor) {
                 chooseFillResource(gradient,anchor);
@@ -2751,6 +2816,8 @@ private:
     bool m_preventCanvasBack=false;
     bool m_canvasBackProtected=false;
     MobileEngineBridge m_engine;
+    MobileToolReturn m_toolReturn;
+    bool m_returningTool=false;
     QPointer<KoToolDocker> m_toolOptions;
     QPointer<QDockWidget> m_textFormatting;
     QPointer<KritaMobileBrushWorkspace> m_brush,m_opacityStrip,m_brushOptions;

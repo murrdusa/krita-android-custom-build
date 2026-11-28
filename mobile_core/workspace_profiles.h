@@ -115,6 +115,8 @@ inline bool presetPreference(const QString &key)
     static const QStringList keys{
         QStringLiteral("MobileStudio/keepLayersOpen"),
         QStringLiteral("MobileStudio/keepColorOpen"),
+        QStringLiteral("MobileStudio/showColorWheel"),
+        QStringLiteral("MobileStudio/showLightingSphere"),
         QStringLiteral("MobileStudio/fadePanels"),
         QStringLiteral("MobileStudio/fadeSphere"),
         QStringLiteral("MobileStudio/fadeToolbars"),
@@ -179,6 +181,8 @@ inline QVariantMap twoToolbarPreset()
     };
     return {
         {QStringLiteral("preferences"),QVariantMap{
+            {QStringLiteral("MobileStudio/showColorWheel"),true},
+            {QStringLiteral("MobileStudio/showLightingSphere"),true},
             {QStringLiteral("MobileStudio/idlePanelOpacity"),50},
             {QStringLiteral("MobileStudio/toolbarColorHistory"),false},
             {QStringLiteral("MobileStudio/colorWheelHistory"),false}}},
