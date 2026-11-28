@@ -22,6 +22,7 @@
 #include <QVBoxLayout>
 #include <functional>
 #include <QScroller>
+#include <QScrollerProperties>
 #include <QTimer>
 #include <QTouchEvent>
 #include <QTabletEvent>
@@ -466,6 +467,13 @@ inline void configure(QAbstractScrollArea *area)
 {
     MenuPointerFilter::install();
     area->setProperty("_mobileMenuScroll",true);
+    auto *scroller=QScroller::scroller(area->viewport());
+    auto properties=scroller->scrollerProperties();
+    properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy,
+        QVariant::fromValue(QScrollerProperties::OvershootWhenScrollable));
+    properties.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy,
+        QVariant::fromValue(QScrollerProperties::OvershootWhenScrollable));
+    scroller->setScrollerProperties(properties);
     area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto *viewport=area->viewport();
@@ -478,6 +486,17 @@ inline void configure(QAbstractScrollArea *area)
     } else {
         QScroller::grabGesture(viewport,QScroller::TouchGesture);
     }
+}
+
+inline void restrictAxis(QAbstractScrollArea *area,Qt::Orientation axis)
+{
+    auto *scroller=QScroller::scroller(area->viewport());
+    auto properties=scroller->scrollerProperties();
+    properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy,
+        QVariant::fromValue(axis==Qt::Horizontal?QScrollerProperties::OvershootWhenScrollable:QScrollerProperties::OvershootAlwaysOff));
+    properties.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy,
+        QVariant::fromValue(axis==Qt::Vertical?QScrollerProperties::OvershootWhenScrollable:QScrollerProperties::OvershootAlwaysOff));
+    scroller->setScrollerProperties(properties);
 }
 
 inline void styleMenuDialog(QDialog &dialog,const QSize &preferred)

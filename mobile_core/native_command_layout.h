@@ -39,6 +39,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtMath>
+#include <algorithm>
 #include "touch_scroll.h"
 #include "touch_action_picker.h"
 #include "workspace_profiles.h"
@@ -76,7 +77,7 @@ public:
         layout->m_recentColors=MobileRecentColors::load();
         layout->m_historyEnabled=bool(layout->m_selectColor);
         auto *row=new QHBoxLayout(layout->m_toolbar);
-        row->setContentsMargins(1,1,1,1);
+        row->setContentsMargins(0,0,0,0);
         row->setSpacing(1);
         row->addWidget(layout->makeButton(layout->m_toolbar,home,QStringLiteral("home")));
 
@@ -643,16 +644,17 @@ private:
     {
         QRect rect=MobileCanvasLayoutEditor::absolute(bar.placement,bounds);
         const bool vertical=verticalEdge(bar.edge);
-        const int breadth=bar.target+4+(history?historyThickness:0);
-        const int minimumLength=frame==m_toolbar?2*bar.target+6:bar.target+4;
+        const int breadth=bar.target+2+(history?historyThickness:0);
+        const int minimumLength=frame==m_toolbar?2*bar.target+4:bar.target+2;
         const int available=vertical?bounds.height():bounds.width();
         const auto *scroll=frame==m_toolbar?m_scroll:
             static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
         const auto *commands=scroll->widget();
         const int commandLength=commands?(vertical?commands->height():commands->width()):0;
         if(frame!=m_toolbar && commandLength<=0)return {};
-        const int padding=frame==m_toolbar?2*bar.target+6:4;
-        const int length=qMin(padding+commandLength,available);
+        const int padding=frame==m_toolbar?2*bar.target+4:2;
+        const int savedLength=vertical?rect.height():rect.width();
+        const int length=qMin(padding+commandLength,qMin(available,qMax(minimumLength,savedLength)));
         const int cross=qMin(breadth,vertical?bounds.width():bounds.height());
         rect.setSize(vertical?QSize(cross,length):QSize(length,cross));
         rect.moveTo(bounds.x()+qRound(bar.placement.x()*(bounds.width()-rect.width())),
@@ -695,6 +697,8 @@ private:
         if(m_editor || m_canvasOnly)return;
         const QPointer<MobileNativeCommandLayout> alive(this);
         auto *canvas=static_cast<QWidget*>(parent());
+        cancelToolbarGestures();
+        if(!alive)return;
         const auto editing=m_layoutEditing;
         if(editing)editing(true);
         if(!alive)return;
@@ -706,22 +710,76 @@ private:
             const auto name=QStringLiteral("_mobileToolbarColorHistory");
             const auto *history=frame->findChild<QFrame*>(name,Qt::FindDirectChildrenOnly);
             const int strip=history && history->isVisible()?historyThickness:0;
-            const int minimumBreadth=34+strip;
-            const int minimumLength=index==0?100:48;
-            targets.append({frame,vertical?QSize(minimumBreadth,minimumLength):
+            const int minimumBreadth=32+strip;
+            const int minimumLength=index==0?100:32;
+            MobileCanvasLayoutEditor::Target target{frame,vertical?QSize(minimumBreadth,minimumLength):
                                            QSize(minimumLength,minimumBreadth),true,
                 [this,canvas,index,strip,vertical](const QRect &rect,bool rotate) {
                     const QRect bounds=controlBounds(canvas);
                     auto &bar=m_bars[index];
                     const bool finalVertical=vertical!=rotate;
-                    const int target=qBound(30,(finalVertical?rect.width():rect.height())-4-strip,72);
+                    const int target=qBound(30,(finalVertical?rect.width():rect.height())-2-strip,72);
                     bar.icon=qBound(16,qRound(bar.icon*target/qreal(bar.target)),40);
                     bar.target=target;
                     bar.edge=finalVertical?(rect.center().x()<bounds.center().x()?Left:Right):
                                             (rect.center().y()<bounds.center().y()?Top:Bottom);
                     bar.placement=MobileCanvasLayoutEditor::relative(rect,bounds);
                     m_editedBars=true;
-                }});
+                }};
+            auto *scroll=index==0?m_scroll:static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
+            target.commandViewport=QRect(scroll->viewport()->mapTo(frame,QPoint()),scroll->viewport()->size()).intersected(frame->rect());
+            target.commandVertical=vertical;
+            target.commandSpacing=m_bars[index].spacing;
+            QVector<QPointer<QToolButton>> captured;
+            QVector<int> textWidths;
+            for(auto *button:frame->findChildren<QToolButton*>()) {
+                if(!button->isVisibleTo(frame))continue;
+                const QString id=button->property("_mobileToolbarCommandId").toString();
+                MobileCanvasLayoutEditor::Command command{id,
+                    QRect(button->mapTo(frame,QPoint()),button->size()),button->grab()};
+                if(m_bars[index].ids.contains(id)) {
+                    target.commands.append(command);
+                    QString label=button->text();label.remove(QLatin1Char('&'));
+                    textWidths.append(button->icon().isNull()?qMin(132,button->fontMetrics().horizontalAdvance(label)+10):0);
+                } else target.fixedCommands.append(command);
+                captured.append(button);
+            }
+            std::stable_sort(target.commands.begin(),target.commands.end(),[vertical](const auto &a,const auto &b) {
+                return vertical?a.rect.top()<b.rect.top():a.rect.left()<b.rect.left();
+            });
+            const int spacing=m_bars[index].spacing;
+            target.fitSize=[canvas=QPointer<QWidget>(canvas),vertical,strip,index,spacing,textWidths](const QSize &requested,bool rotated) {
+                if(!canvas)return requested;
+                const QRect bounds=controlBounds(canvas);
+                const bool finalVertical=vertical!=rotated;
+                const int cross=finalVertical?requested.width():requested.height();
+                const int target=qBound(30,cross-2-strip,72);
+                int length=index==0?2*target+4:2;
+                for(int hint:textWidths)length+=finalVertical?target:qMax(target,hint);
+                length+=qMax(0,textWidths.size()-1)*spacing;
+                const int minimum=index==0?2*target+4:target+2;
+                const int requestedLength=finalVertical?requested.height():requested.width();
+                length=qMin(length,qMax(minimum,requestedLength));
+                length=qMin(length,finalVertical?bounds.height():bounds.width());
+                const int breadth=qMin(target+2+strip,finalVertical?bounds.width():bounds.height());
+                return finalVertical?QSize(breadth,length):QSize(length,breadth);
+            };
+            // Capture chrome once without tool images; the editor can then
+            // rearrange snapshots without ever invoking a drawing action.
+            for(auto button:captured)if(button)button->hide();
+            target.background=frame->grab();
+            for(auto button:captured)if(button)button->show();
+            if(target.background.isNull()) {target.commands.clear();target.fixedCommands.clear();}
+            target.saveOrder=[this,index](const QStringList &order) {
+                auto ids=m_bars[index].ids;
+                int next=0;
+                for(int i=0;i<ids.size();++i)
+                    if(order.contains(ids[i]) && next<order.size())ids[i]=order[next++];
+                if(next==order.size() && ids!=m_bars[index].ids) {
+                    m_bars[index].ids=ids;m_editedBars=true;
+                }
+            };
+            targets.append(target);
         };
         addToolbar(m_toolbar,0);
         for(int i=0;i<m_extra.size();++i)addToolbar(m_extra.at(i),i+1);
@@ -770,8 +828,8 @@ private:
             m_toolbar->setGeometry(editedBarGeometry(m_toolbar,main,bounds,history,{}));
         } else {
             const int available=mainVertical?bounds.height():bounds.width();
-            const int breadth=main.target+4+(history?historyThickness:0);
-            const int length=qMin(pinned+stripLength+6,available);
+            const int breadth=main.target+2+(history?historyThickness:0);
+            const int length=qMin(pinned+stripLength+4,available);
             const int offset=(available-length)*main.alignment/2;
             const int x=mainVertical?(main.edge==Left?bounds.left():bounds.right()-breadth+1):
                                      bounds.left()+offset;
@@ -785,7 +843,7 @@ private:
                                                                m_toolbar->size());
             if(geometry.isValid())m_toolbar->setGeometry(geometry);
         }
-        placeHistory(m_toolbar,main.edge,1,history);
+        placeHistory(m_toolbar,main.edge,0,history);
         QList<QRect> occupied=cutouts;
         if(!m_canvasOnly) {
             occupied.append(m_toolbar->geometry());
@@ -813,7 +871,7 @@ private:
                     frame->setVisible(geometry.isValid());
                     if(geometry.isValid()) {
                         frame->setGeometry(geometry);
-                        placeHistory(frame,edge,2,showHistory);
+                        placeHistory(frame,edge,0,showHistory);
                         frame->raise();
                         occupied.append(geometry);
                         reserveEdge(usable,geometry,edge);
@@ -823,7 +881,7 @@ private:
                 auto *scroll=static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
                 const int extent=vertical?scroll->widget()->height():scroll->widget()->width();
                 const int available=vertical?usable.height():usable.width();
-                const int toolbarBreadth=spec.target+4;
+                const int toolbarBreadth=spec.target+2;
                 const int remaining=vertical?usable.width()-minimumWidth:usable.height()-minimumHeight;
                 const bool showHistory=historyAvailable && spec.colorHistory &&
                     remaining>=toolbarBreadth+historyThickness+2;
@@ -832,7 +890,7 @@ private:
                 frame->setVisible(fits);
                 if(!fits)continue;
 
-                const int length=qMin(available,extent+4);
+                const int length=qMin(available,extent+2);
                 const int offset=(available-length)*spec.alignment/2;
                 const int x=vertical?(edge==Left?usable.left():usable.right()-breadth+1):
                                      usable.left()+offset;
@@ -845,7 +903,7 @@ private:
                 if(!geometry.isValid())continue;
                 frame->setGeometry(geometry);
                 occupied.append(geometry);
-                placeHistory(frame,edge,2,showHistory);
+                placeHistory(frame,edge,0,showHistory);
                 frame->raise();
                 reserveEdge(usable,geometry,edge);
             }
@@ -859,6 +917,7 @@ private:
 
     void populate(QScrollArea *scroll,const Bar &bar,bool vertical)
     {
+        MobileTouchScroll::restrictAxis(scroll,vertical?Qt::Vertical:Qt::Horizontal);
         auto *strip=new QWidget;
         strip->setAttribute(Qt::WA_TranslucentBackground);
         auto *row=new QBoxLayout(vertical?QBoxLayout::TopToBottom:QBoxLayout::LeftToRight,strip);
@@ -976,7 +1035,7 @@ private:
             frame->setProperty("mobileCommandToolbar",true);
             frame->setStyleSheet(toolbarStyle(bar));
             auto *row=new QHBoxLayout(frame);
-            row->setContentsMargins(2,2,2,2);
+            row->setContentsMargins(0,0,0,0);
             auto *scroll=new QScrollArea(frame);
             scroll->setObjectName(QStringLiteral("_mobileCustomToolbarScroll"));
             scroll->setFrameShape(QFrame::NoFrame);

@@ -2,6 +2,11 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 28 — tighter toolbars, snapping and touch reordering
+
+- Toolbars fit their button content with only their thin frame border. Cross-axis scrolling/bounce is disabled; long overflowing toolbars still scroll along their length. Shared menus only overshoot where scrolling is actually available. Saved toolbar lengths are respected instead of expanding on layout edit/save.
+- Edit UI Layout uses consistent 2 px docking gaps, sticky edge alignment and visible snap guides for moving/resizing controls. Hold a movable toolbar button for 450 ms, then drag to reorder within that toolbar; overflow edges scroll automatically. Mouse, finger and pen work, including rotated toolbar previews with upright icons. Pinned navigation/history stay fixed. Done persists ordering; Cancel and cancelled gestures restore it without activating tools or painting.
+- Verification: local native Qt/AddressSanitizer regressions and Android compilation in progress. Phone interaction remains unverified; no APK upload requested.
 ## November 28 — default color panels, slider borders and tool return
 
 - The floating color wheel and lighting sphere start visible on a canvas by default. Existing toggle commands persist explicit hide/show choices; Home and Canvas Only hide them temporarily without discarding those choices. Named presets include the visibility preferences. Automatic restoration does not run user toggle actions or dismiss other tool panels.

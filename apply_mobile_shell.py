@@ -482,6 +482,8 @@ def main(root:Path):
         (own/"mobile_core/selection_preview.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/tool_return.h").write_text(
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
+    (root/"libs/ui/layout_snap.h").write_text(
+        (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
     outline_file=root/"libs/ui/tool/KisToolOutlineBase.cpp"
     outline=one(outline_file.read_text(encoding="utf-8"),'#include "KisToolOutlineBase.h"',
         '#include "KisToolOutlineBase.h"\n#ifdef Q_OS_ANDROID\n#include "selection_preview.h"\n#endif',

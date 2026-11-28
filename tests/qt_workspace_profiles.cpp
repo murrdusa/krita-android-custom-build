@@ -9,7 +9,7 @@ int main(int argc,char **argv)
 {
     QApplication app(argc,argv);
     QTemporaryDir files;
-    if(!files.isValid())return 1;
+    if(!files.isValid())qFatal("Cannot create test temporary directory: %s",qPrintable(files.errorString()));
     QSettings settings(files.filePath(QStringLiteral("profiles.ini")),QSettings::IniFormat);
     using namespace MobileWorkspaceProfiles;
     if(!portraitDefault(QSize(360,800),false) ||
@@ -190,7 +190,7 @@ int main(int argc,char **argv)
     // native action visibility changes after the layout has been created.
     auto fitted=selectionSaved;
     auto fittedSide=fitted.last().toMap();
-    fittedSide.insert(QStringLiteral("placement"),QRectF(0,0,0.1,0.8));
+    fittedSide.insert(QStringLiteral("placement"),QRectF(0,0,0.1,2.0));
     fitted[fitted.size()-1]=fittedSide;
     local.setValue(group(portraitId)+QStringLiteral("toolbars"),fitted);
     layout->reloadSettings();QApplication::processEvents();
@@ -199,10 +199,10 @@ int main(int argc,char **argv)
     while(sideFrame && !sideFrame->property("mobileCommandToolbar").toBool())sideFrame=sideFrame->parentWidget();
     if(!sideFrame)return 31;
     const auto strip=sideFrame->findChild<QScrollArea*>()->widget();
-    if(sideFrame->height()!=strip->height()+4)return 32;
+    if(sideFrame->height()!=strip->height()+2)return 32;
     const int fullHeight=sideFrame->height();
     commands.value(QStringLiteral("selection"))->setVisible(false);QApplication::processEvents();
-    if(sideFrame->height()>=fullHeight || sideFrame->height()!=strip->height()+4)return 33;
+    if(sideFrame->height()>=fullHeight || sideFrame->height()!=strip->height()+2)return 33;
     commands.value(QStringLiteral("selection"))->setVisible(true);QApplication::processEvents();
     if(sideFrame->height()!=fullHeight)return 34;
     // Toolbar removal must notify the workspace so the standalone Layers
