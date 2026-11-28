@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Inject optional contact-area pressure into Krita's existing touch path.
 
-Only KoPointerEvent's QTouchEvent pressure accessor changes on Android.
-No QTabletEvent, touch dispatcher, input shortcut or brush engine changes.
+KoPointerEvent applies optional finger calibration on Android.
+Stylus pressure additionally uses the global mobile pen maximum setting.
+No touch dispatcher, input shortcut or brush engine changes.
 Run after other Krita source patches in local-build.sh.
 """
 from pathlib import Path
@@ -31,6 +32,7 @@ def main(root: Path) -> None:
         '#include "KoPointerEvent.h"\n'
         '#ifdef Q_OS_ANDROID\n'
         '#include "finger_contact_pressure.h"\n'
+        '#include "pen_pressure.h"\n'
         '#endif',
         "touch pressure helper include",
     )
@@ -43,7 +45,7 @@ def main(root: Path) -> None:
         '                event->touchPoints().at(0).pressure() : 1.0;\n'
         '#ifdef Q_OS_ANDROID\n'
         '            // Experimental finger-only contact area proxy. Disabled\n'
-        '            // by default; stylus/QTabletEvent path is unchanged.\n'
+        '            // by default; pen maximum is handled separately.\n'
         '            return MobileFingerContactPressure::pressure(event,nativePressure);\n'
         '#else\n'
         '            return nativePressure;\n'
@@ -52,6 +54,15 @@ def main(root: Path) -> None:
     content = replace_once(
         content, original, updated, "Qt5 KoPointerEvent touch pressure",
     )
+    content = replace_once(content,
+        '            return event->pressure();',
+        '#ifdef Q_OS_ANDROID\n'
+        '            return MobilePenPressure::pressure(event->pressure());\n'
+        '#else\n'
+        '            return event->pressure();\n'
+        '#endif', "global stylus pressure maximum")
+    (flake / "pen_pressure.h").write_text(
+        (own / "mobile_core/pen_pressure.h").read_text(encoding="utf-8"), encoding="utf-8")
     target.write_text(content, encoding="utf-8")
     (flake / "finger_contact_pressure.h").write_text(
         source.read_text(encoding="utf-8"), encoding="utf-8",

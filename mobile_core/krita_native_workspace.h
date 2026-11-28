@@ -92,6 +92,8 @@
 #include "context_tool_bar.h"
 #include "tool_return.h"
 #include "finger_pressure_calibration.h"
+#include "pen_pressure.h"
+#include "brush_feedback.h"
 
 class MobileKritaNativeWorkspace final : public QObject
 {
@@ -858,6 +860,26 @@ public:
             scroll->setWidget(body);
             outer->addWidget(scroll,1);
             QSettings settings;
+
+            auto *penMaximum=new MobileTouchSlider(body);
+            penMaximum->setObjectName(QStringLiteral("mobilePenPressureMaximum"));
+            penMaximum->setRange(10,100);
+            penMaximum->setValue(MobilePenPressure::maximum());
+            penMaximum->setAccessibleName(tr("Pen pressure for full response"));
+            auto *penCaption=new QLabel(body);
+            const auto updatePenCaption=[penMaximum,penCaption]() {
+                penCaption->setText(tr("Full response at %1% pen pressure").arg(penMaximum->value()));
+            };
+            updatePenCaption();
+            form->addRow(penCaption);form->addRow(penMaximum);
+            auto *penInfo=new QLabel(tr("Lower this to reach maximum brush response with a lighter press. Applies globally to pen brushes and erasers; individual brush curves still apply."),body);
+            penInfo->setWordWrap(true);form->addRow(penInfo);
+            connect(penMaximum,&QSlider::valueChanged,&dialog,[updatePenCaption](int value) {
+                MobilePenPressure::setMaximum(value);updatePenCaption();
+            });
+            auto *penReset=new QPushButton(tr("Restore full pen pressure (100%)"),body);
+            form->addRow(penReset);
+            connect(penReset,&QPushButton::clicked,&dialog,[penMaximum]() {penMaximum->setValue(100);});
 
             auto *finger=new QCheckBox(QObject::tr(
                 "Finger contact area controls brush pressure"),body);
@@ -1873,6 +1895,7 @@ private:
 
     void clearToolbarPreview()
     {
+        if(m_sizePreview)m_sizePreview->hide();
         m_samplePreviewTimer.stop();
         if(m_toolbarPreview)m_toolbarPreview->hide();
         m_dragParameter.clear();
@@ -2500,6 +2523,14 @@ private:
         QWidget *canvas=m_host ? m_host->nativeCanvas() : nullptr;
         if(!canvas)return false;
         m_brush=new KritaMobileBrushWorkspace(m_engine,canvas,true);
+        m_brush->onSizeAdjusted=[this](qreal size) {
+            auto *manager=m_engine.manager();
+            auto *canvas=manager?manager->canvasBase():nullptr;
+            auto *root=m_host?m_host->nativeCanvas():nullptr;
+            if(!canvas || !root || m_canvasOnly || m_canvasLayoutEditing)return;
+            if(!m_sizePreview)m_sizePreview=new MobileBrushFeedback::SizePreview(root);
+            m_sizePreview->preview(size,canvas->coordinatesConverter()->imageToWidgetTransform());
+        };
         m_brush->installEventFilter(this);
         return true;
     }
@@ -2821,6 +2852,7 @@ private:
     QPointer<KoToolDocker> m_toolOptions;
     QPointer<QDockWidget> m_textFormatting;
     QPointer<KritaMobileBrushWorkspace> m_brush,m_opacityStrip,m_brushOptions;
+    QPointer<MobileBrushFeedback::SizePreview> m_sizePreview;
     std::array<int,2> m_sliderCorners{0,1},m_sliderWidths{136,136};
     int m_layerCorner=0,m_layerWidth=82,m_layerHeight=100;
     QString m_workspaceId;

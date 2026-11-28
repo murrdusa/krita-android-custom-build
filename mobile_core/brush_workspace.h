@@ -78,6 +78,7 @@
 
 class KritaMobileBrushWorkspace final : public QFrame {
 public:
+    std::function<void(qreal)> onSizeAdjusted;
     explicit KritaMobileBrushWorkspace(const MobileEngineBridge &engine,
                                        QWidget *parent,bool slidersOnly=false,
                                        bool toolSettings=false)
@@ -315,7 +316,10 @@ public:
         connect(m_size,QOverload<qreal>::of(&KisDoubleSliderSpinBox::valueChanged),
                 this,[this](qreal size) {
             if(m_syncing)return;
-            if(auto *provider=resources())provider->setSize(size);
+            if(auto *provider=resources()) {
+                provider->setSize(size);
+                if(onSizeAdjusted)onSizeAdjusted(size);
+            }
         });
         connect(m_opacity,QOverload<qreal>::of(&KisDoubleSliderSpinBox::valueChanged),
                 this,[this](qreal percent) {

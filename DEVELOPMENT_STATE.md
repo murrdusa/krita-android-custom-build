@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 28 — brush-size feedback and gentle global pen response
+
+- The floating Size slider shows a temporary centered diameter ring and pixel value, transformed using the active canvas zoom/rotation. It disappears after 700 ms without adjustment, accepts no pointer input, and is cleared when changing workspace modes. Programmatic slider refreshes do not show it.
+- Android eraser tools regain a faint unfilled size outline at the native cursor position while hovering/erasing. Drawing brushes retain their current hidden outline; document/brush rendering is unchanged. The eraser outline uses QPainter instead of the GL outline shader.
+- Touch, Pressure & Buttons now exposes a global pen maximum (10–100%, default 70%) and Restore 100%. A raw pen pressure of that percentage maps to full response before Krita's existing global/individual brush curves. Zero stays zero; finger calibration, mouse input and disabled-pressure brush options retain their existing paths. The setting persists independently of workspace/brush presets and updates without restarting; input events use an application cache rather than repeated settings reads.
+- Focused Qt/AddressSanitizer feedback/pressure regression and nine Python tests pass. Android compilation pending. Phone behavior remains unverified; no APK upload requested.
+
 ## November 28 — tighter toolbars, snapping and touch reordering
 
 - Toolbars fit their button content with only their thin frame border. Cross-axis scrolling/bounce is disabled; long overflowing toolbars still scroll along their length. Shared menus only overshoot where scrolling is actually available. Saved toolbar lengths are respected instead of expanding on layout edit/save.

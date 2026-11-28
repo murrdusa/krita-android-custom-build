@@ -484,6 +484,27 @@ def main(root:Path):
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/layout_snap.h").write_text(
         (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
+    for header in ("pen_pressure.h","brush_feedback.h"):
+        (root/"libs/ui"/header).write_text((own/"mobile_core"/header).read_text(encoding="utf-8"),encoding="utf-8")
+    paint_file=root/"libs/ui/tool/kis_tool_paint.cc"
+    paint=one(paint_file.read_text(encoding="utf-8"),'#include "kis_tool_paint.h"',
+        '#include "kis_tool_paint.h"\n#ifdef Q_OS_ANDROID\n#include "brush_feedback.h"\n#endif',"mobile eraser feedback include")
+    paint=one(paint,'    paintToolOutline(&gc, path);','''#ifdef Q_OS_ANDROID
+    if (isEraser()) {
+        for (auto it=path.begin(); it!=path.end(); ++it)
+            MobileBrushFeedback::faintOutline(gc,*it);
+    } else
+#endif
+    paintToolOutline(&gc, path);''',"faint mobile eraser outline")
+    paint=one(paint,'        outlineMode.forceFullSize =','''#ifdef Q_OS_ANDROID
+        if (isEraser() && isOutlineEnabled() && isOutlineVisible() &&
+            (mode()==HOVER_MODE || mode()==PAINT_MODE)) {
+            outlineMode.isVisible=true;
+            outlineMode.forceCircle=true;
+        }
+#endif
+        outlineMode.forceFullSize =''',"restore eraser size feedback")
+    paint_file.write_text(paint,encoding="utf-8")
     outline_file=root/"libs/ui/tool/KisToolOutlineBase.cpp"
     outline=one(outline_file.read_text(encoding="utf-8"),'#include "KisToolOutlineBase.h"',
         '#include "KisToolOutlineBase.h"\n#ifdef Q_OS_ANDROID\n#include "selection_preview.h"\n#endif',
