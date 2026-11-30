@@ -186,7 +186,8 @@ int main(int argc,char **argv)
     if(!selection || bar->isAncestorOf(selection) || selectionSaved.first().toMap()!=preservedTop ||
        selectionSaved.last().toMap().value(QStringLiteral("commands")).toStringList().count(QStringLiteral("selection"))!=1 ||
        selectionSaved.last().toMap().value(QStringLiteral("edge"))!=oldSide.value(QStringLiteral("edge")))return 30;
-    // Edited sidebars should fit only their visible tools, including when
+    layout->setInlineEnabled(false);QApplication::processEvents();
+    // With edge expansion disabled, sidebars fit only visible tools, including when
     // native action visibility changes after the layout has been created.
     auto fitted=selectionSaved;
     auto fittedSide=fitted.last().toMap();

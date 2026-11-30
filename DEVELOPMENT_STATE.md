@@ -2,6 +2,15 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 30 — expanded inline toolbar, scaled wheel and cold fullscreen
+
+- Volume hold defaults are now 175 ms; a one-time migration upgrades the previous 100/200 ms defaults while retaining other custom delays. Up remains regular Color Sampler while held, Down temporary Eraser.
+- Workspace Settings has default-on Extend drawing toolbar with Size / Opacity. It selects the largest secondary drawing bar, leaving pinned top navigation compact. That bar extends forward to the usable screen edge and divides surplus space equally between native Size/Opacity controls aligned to its orientation. Overflow retains normal tool scrolling; inline controls are hidden if there is insufficient touch space. The preference is captured by presets. Floating sliders retain their separate existing visibility setting. Inline values use the same native brush provider, nonlinear Size response and centered size preview; touch cancellation and synthesized-mouse suppression are supported.
+- Factory toolbar targets are 40 px squares with 36 px icons and zero spacing. Prior factory 44/24/1 metrics migrate once per screen; explicit non-default dimensions remain. The formerly transparent top bar is restored to 66% background alpha and styled-background painting. Larger edited buttons can scale icons up to 64 px.
+- MobileHueWheel is a pure Qt header shared by the picker and test fixture. Hue stroke width, rim inset, markers, SV spacing and decorations scale with the smaller widget dimension; radial hit targets follow the visible ring with minimum touch tolerance.
+- Android applies fullscreen flags before Qt onCreate, clears FORCE_NOT_FULLSCREEN on every restore, and re-applies immersive mode on configuration changes. The native workspace explicitly requests restoration after canvas Show/activation and view attachment, covering cold startup after Activity resume has already completed. Existing transient-bar swipe behavior stays supported.
+- Five Qt/AddressSanitizer checks pass (proportional wheel/inline toolbar, volume defaults, workspace profiles, native toolbars and edit-only reorder), plus production Java volume handling and nine Python tests. Android compilation pending; actual cold-start system bars and phone interactions remain unverified. No APK upload requested.
+
 ## November 30 — Main/Tools tabs, brush cold-open work and list input
 
 - Settings and commands now opens two short tabs: Main directly contains the former Settings entries plus Document/Filters; Tools contains Canvas View, All Krita Commands, Selection, Drawing, Drawing commands, Drawing tools and Keyboard shortcuts. Submenu Back history and the last selected tab are retained. Toolbar fallback menus remain reachable from Main. All Krita Commands is anchored to its opener, with Back to Tools, full hierarchy/search and elided list text instead of a centered large browser.

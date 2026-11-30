@@ -12,9 +12,10 @@ int main(int argc,char **argv) {
     if(action(settings,true,true)!=4)qFatal("custom volume binding discarded");
     settings.setValue("TabletUi/volumeDownShort",0);
     if(action(settings,false,false)!=0)qFatal("disabled volume binding discarded");
+    if(holdTime(settings)!=175)qFatal("hold default is not 175 ms");
     settings.clear();settings.setValue("TabletUi/volumeUpLong",7);settings.setValue("TabletUi/volumeLongMs",200);
     installDefaults(settings);
-    if(action(settings,true,true)!=9 || settings.value("TabletUi/volumeLongMs").toInt()!=100)qFatal("previous defaults not upgraded");
+    if(action(settings,true,true)!=9 || settings.value("TabletUi/volumeLongMs").toInt()!=175)qFatal("previous defaults not upgraded");
     settings.setValue("TabletUi/volumeUpLong",7);installDefaults(settings);
     if(action(settings,true,true)!=7)qFatal("migration repeated over a custom blur binding");
     settings.clear();settings.setValue("TabletUi/volumeUpLong",4);settings.setValue("TabletUi/volumeLongMs",350);installDefaults(settings);

@@ -27,7 +27,7 @@ public class StudioVolumeInputTest {
         static boolean enabled=true;static int upHold=9,downHold=8;
         static List<Integer> actions=new ArrayList<>();
         static boolean volumeMappingEnabled(){return enabled;}
-        static int volumeLongPressMs(){return 100;}
+        static int volumeLongPressMs(){return 175;}
         static int volumeKeyAction(boolean up,boolean hold){return hold?(up?upHold:downHold):(up?2:1);}
         static void volumeExecute(int action){actions.add(action);}
     }
@@ -41,14 +41,14 @@ public class StudioVolumeInputTest {
         StudioVolumeInputTest t=new StudioVolumeInputTest();int down=25,up=24;
         t.down(down);Handler.advance(80);t.up(down);expect(1);
         t.down(up);Handler.advance(80);t.up(up);expect(2);
-        t.down(up);Handler.advance(120);check(JNIWrappers.actions.equals(Arrays.asList(9)),"regular picker begins before release");
+        t.down(up);Handler.advance(200);check(JNIWrappers.actions.equals(Arrays.asList(9)),"regular picker begins before release");
         Handler.advance(500);check(JNIWrappers.actions.size()==1,"temporary picker repeated");t.up(up);expect(9,-1);
-        t.down(down);Handler.advance(120);t.cancelStudioVolume();Handler.advance(1000);t.up(down);expect(8,-1);
+        t.down(down);Handler.advance(200);t.cancelStudioVolume();Handler.advance(1000);t.up(down);expect(8,-1);
         t.down(down);KeyEvent canceled=new KeyEvent();canceled.canceled=true;t.studioVolumeUp(down,canceled);expect();
-        t.down(up);KeyEvent delayed=new KeyEvent();delayed.time+=120;t.studioVolumeUp(up,delayed);expect(9,-1);
-        t.down(up);Handler.advance(120);t.down(down);Handler.advance(120);t.up(up);t.up(down);expect(9,-1,8,-1);
-        JNIWrappers.upHold=5;t.down(up);Handler.advance(400);t.up(up);expect(5,5,5,5);JNIWrappers.upHold=9;
-        t.down(up);Handler.advance(120);JNIWrappers.enabled=false;t.up(up);expect(9,-1);
+        t.down(up);KeyEvent delayed=new KeyEvent();delayed.time+=200;t.studioVolumeUp(up,delayed);expect(9,-1);
+        t.down(up);Handler.advance(200);t.down(down);Handler.advance(200);t.up(up);t.up(down);expect(9,-1,8,-1);
+        JNIWrappers.upHold=5;t.down(up);Handler.advance(400);t.up(up);expect(5,5,5);JNIWrappers.upHold=9;
+        t.down(up);Handler.advance(200);JNIWrappers.enabled=false;t.up(up);expect(9,-1);
         check(!t.studioVolumeDown(up,new KeyEvent()),"disabled bindings must allow normal volume");
         JNIWrappers.enabled=true;t.down(up);t.cancelStudioVolume();Handler.advance(500);expect();
         System.out.println("PASS: tap history, held temporary tools, release/cancel/focus cleanup, delayed UI, repeat and overlapping key safety");

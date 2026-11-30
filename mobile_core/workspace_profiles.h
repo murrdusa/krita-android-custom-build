@@ -113,6 +113,7 @@ inline bool presetPreference(const QString &key)
     for(const auto &prefix:groups)
         if(key.startsWith(prefix))return true;
     static const QStringList keys{
+        QStringLiteral("MobileStudio/extendDrawingToolbar"),
         QStringLiteral("MobileStudio/keepLayersOpen"),
         QStringLiteral("MobileStudio/keepColorOpen"),
         QStringLiteral("MobileStudio/showColorWheel"),
@@ -166,7 +167,7 @@ inline QVariantMap twoToolbarPreset()
         {QStringLiteral("name"),QObject::tr("Top toolbar")},
         {QStringLiteral("commands"),QStringList{QStringLiteral("reference-images"),QStringLiteral("layers")}},
         {QStringLiteral("edge"),0},{QStringLiteral("alignment"),2},
-        {QStringLiteral("opacity"),0},{QStringLiteral("colorHistory"),false},
+        {QStringLiteral("opacity"),66},{QStringLiteral("colorHistory"),false},
         {QStringLiteral("settingsBeforeCommands"),true},
         {QStringLiteral("homeOpacity"),100}
     };
@@ -181,6 +182,7 @@ inline QVariantMap twoToolbarPreset()
     };
     return {
         {QStringLiteral("preferences"),QVariantMap{
+            {QStringLiteral("MobileStudio/extendDrawingToolbar"),true},
             {QStringLiteral("MobileStudio/showColorWheel"),true},
             {QStringLiteral("MobileStudio/showLightingSphere"),true},
             {QStringLiteral("MobileStudio/idlePanelOpacity"),50},

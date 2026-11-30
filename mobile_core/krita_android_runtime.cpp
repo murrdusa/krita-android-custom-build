@@ -322,8 +322,7 @@ Java_org_krita_android_JNIWrappers_volumeKeyAction(
 extern "C" JNIEXPORT jint JNICALL
 Java_org_krita_android_JNIWrappers_volumeLongPressMs(JNIEnv*,jclass)
 {
-    return qBound(80,QSettings().value(
-        QStringLiteral("TabletUi/volumeLongMs"),100).toInt(),1000);
+    return MobileVolumeBindings::holdTime(QSettings());
 }
 
 extern "C" JNIEXPORT void JNICALL

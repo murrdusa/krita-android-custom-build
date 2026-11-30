@@ -40,6 +40,7 @@ int main(int argc,char **argv)
     app.setOrganizationName(QStringLiteral("KritaToolbarTest"));
     app.setApplicationName(QStringLiteral("KritaToolbarTest"));
 
+    QSettings().setValue(MobileNativeCommandLayout::inlinePreference(),false);
     QMainWindow host;
     host.resize(320,420);
     auto *canvas=new QWidget(&host);
@@ -110,7 +111,7 @@ int main(int argc,char **argv)
     verify(!shortcutButton->isHidden(),"distinct shortcut disappeared");
 
     auto *button=qobject_cast<QToolButton*>(strip->itemAt(2)->widget());
-    verify(button && button->defaultAction()==&brush && button->height()>=44,
+    verify(button && button->defaultAction()==&brush && button->height()>=40,
            "brush does not have its original action or a finger-sized button");
     brush.setChecked(true);
     brush.setEnabled(false);

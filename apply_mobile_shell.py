@@ -484,7 +484,7 @@ def main(root:Path):
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/layout_snap.h").write_text(
         (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
-    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h"):
+    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h"):
         (root/"libs/ui"/header).write_text((own/"mobile_core"/header).read_text(encoding="utf-8"),encoding="utf-8")
     paint_file=root/"libs/ui/tool/kis_tool_paint.cc"
     paint=one(paint_file.read_text(encoding="utf-8"),'#include "kis_tool_paint.h"',
@@ -2184,7 +2184,10 @@ install(FILES org.kde.krita.desktop''',
     activity=one(activity,
         '''        super.onCreate(savedInstanceState);
         tabletPermissionActivity = this;''',
-        '''        android.view.WindowManager.LayoutParams windowParams = getWindow().getAttributes();
+        '''        // Hide the status bar before Qt creates its first Android surface.
+        getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        android.view.WindowManager.LayoutParams windowParams = getWindow().getAttributes();
         if (Build.VERSION.SDK_INT >= 28) {
             windowParams.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
                 ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -2197,6 +2200,8 @@ install(FILES org.kde.krita.desktop''',
     activity=one(activity, "            setFullScreen(fullScreen);", """            setFullScreen(fullScreen);
             if (fullScreen) {
                 android.view.Window window = getWindow();
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FORCE_NOT_FULLSCREEN);
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
                 window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
                 window.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
                 if (Build.VERSION.SDK_INT >= 29) {
@@ -2272,7 +2277,18 @@ install(FILES org.kde.krita.desktop''',
         "Consume legacy Android Back while canvas protection is active")
     activity=one(activity,
         "    public boolean isInFullScreen() {",
-        '''    public static String studioCutoutRects() {
+        '''    public static void studioEnsureFullscreen() {
+        MainActivity activity = tabletPermissionActivity;
+        if (activity != null) activity.runOnUiThread(activity::scheduleStudioFullscreen);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        scheduleStudioFullscreen();
+    }
+
+    public static String studioCutoutRects() {
         MainActivity activity = tabletPermissionActivity;
         if (activity == null || Build.VERSION.SDK_INT < 28) return "";
         android.view.WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();

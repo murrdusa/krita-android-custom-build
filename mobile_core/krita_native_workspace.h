@@ -151,6 +151,7 @@ public:
             });
         connect(qApp,&QGuiApplication::applicationStateChanged,this,[this](Qt::ApplicationState state) {
             if(state!=Qt::ApplicationActive)m_lighting.save();
+            else restoreAndroidFullscreen();
         });
         qApp->installEventFilter(this);
         connect(qApp,&QApplication::focusChanged,this,
@@ -208,6 +209,7 @@ public:
                     QTimer::singleShot(0,this,[this,root,selected]() {
                         if(!root || root->currentWidget()!=selected)return;
                         refresh();
+                        restoreAndroidFullscreen();
                         placeDrawingOverlays();
                         raiseOverlays();
                     });
@@ -222,6 +224,7 @@ public:
             syncSelectionDismissButton();
             syncCloneSourceButton();
             syncReferenceShortcut();
+            syncInlineBrushParameters();
         });
         poll->start();
     }
@@ -1088,8 +1091,7 @@ public:
             auto *holdMs=new QSpinBox(body);
             holdMs->setRange(80,1000);
             holdMs->setSuffix(QObject::tr(" ms"));
-            holdMs->setValue(qBound(80,settings.value(
-                QStringLiteral("TabletUi/volumeLongMs"),100).toInt(),1000));
+            holdMs->setValue(MobileVolumeBindings::holdTime(settings));
             form->addRow(QObject::tr("Volume hold threshold"),holdMs);
             QObject::connect(holdMs,QOverload<int>::of(&QSpinBox::valueChanged),
                 &dialog,[](int value) {
@@ -1318,13 +1320,36 @@ public:
         if(!m_samplePreviewTimer.isActive())m_samplePreviewTimer.start();
     }
 
+    void syncInlineBrushParameters()
+    {
+        if(m_toolbarLayout)if(auto *provider=m_engine.brushResources())
+            m_toolbarLayout->syncInlineParameters(provider->size(),provider->opacity(),KisImageConfig(true).maxBrushSize());
+    }
+    void showBrushSizePreview(qreal size)
+    {
+        auto *manager=m_engine.manager();auto *canvas=manager?manager->canvasBase():nullptr;
+        auto *root=m_host?m_host->nativeCanvas():nullptr;
+        if(!canvas || !root || m_canvasOnly || m_canvasLayoutEditing)return;
+        if(!m_sizePreview)m_sizePreview=new MobileBrushFeedback::SizePreview(root);
+        m_sizePreview->preview(size,canvas->coordinatesConverter()->imageToWidgetTransform());
+        syncInlineBrushParameters();
+    }
     void bindToolbarLayout(MobileNativeCommandLayout *layout)
     {
         m_toolbarLayout=layout;
         if(layout) {
             const QPointer<MobileKritaNativeWorkspace> alive(this);
+            layout->onInlineParameter=[alive](const QString &role,qreal value,bool) {
+                if(!alive || alive->m_canvasLayoutEditing || !alive->m_engine.hasDocument())return;
+                if(auto *provider=alive->m_engine.brushResources()) {
+                    if(role==QStringLiteral("size")){provider->setSize(value);alive->showBrushSizePreview(value);}
+                    else provider->setOpacity(value);
+                    alive->syncInlineBrushParameters();
+                }
+            };
             layout->onToolbarPositioned=[alive]() {
                 if(!alive)return;
+                alive->syncInlineBrushParameters();
                 alive->syncLayersVisibility();
                 alive->scheduleOverlayPlacement();
             };
@@ -1486,6 +1511,9 @@ public:
             layout->addWidget(persistentPanels);
             layout->addWidget(new QLabel(QObject::tr("Floating brush sliders"),body));
             layout->addWidget(floatingSliders);
+            auto *extendToolbar=new QCheckBox(tr("Extend drawing toolbar with Size / Opacity"),body);
+            extendToolbar->setChecked(MobileNativeCommandLayout::inlineEnabled());
+            layout->addWidget(extendToolbar);
             auto *fade=new QCheckBox(QObject::tr("Fade idle panels"),body);
             fade->setChecked(m_fadePanels);
             layout->addWidget(fade);
@@ -1574,6 +1602,8 @@ public:
             // Closing the dialog must not resume settings writes through
             // a deleted this pointer after the nested event loop exits.
             if(MobileMenuPage::exec(dialog,navigation,QSize(320,520))!=QDialog::Accepted || !alive || !host)return;
+            if(m_toolbarLayout)m_toolbarLayout->setInlineEnabled(extendToolbar->isChecked());
+            else QSettings().setValue(MobileNativeCommandLayout::inlinePreference(),extendToolbar->isChecked());
             const int panelMode=persistentPanels->currentData().toInt();
             m_keepLayers=bool(panelMode&1);
             m_keepColor=bool(panelMode&2);
@@ -1854,6 +1884,7 @@ protected:
                 for(int i=0;i<3;++i)endPanelInput(i);
             }
         }
+        if(m_host && watched==m_host->nativeCanvas() && event->type()==QEvent::Show)restoreAndroidFullscreen();
         if(m_host && watched==m_host->nativeCanvas() &&
            (event->type()==QEvent::Resize || event->type()==QEvent::Show ||
             (event->type()==QEvent::DynamicPropertyChange &&
@@ -1916,6 +1947,12 @@ private:
         updateCanvasBackProtection();
         syncEyedropper();
         placeDrawingOverlays();
+    }
+
+    void restoreAndroidFullscreen()
+    {
+        if(!m_host || !m_host->isVisible() || QGuiApplication::applicationState()!=Qt::ApplicationActive)return;
+        QAndroidJniObject::callStaticMethod<void>("org/krita/android/MainActivity","studioEnsureFullscreen","()V");
     }
 
     void updateCanvasBackProtection()
@@ -2611,14 +2648,7 @@ private:
         QWidget *canvas=m_host ? m_host->nativeCanvas() : nullptr;
         if(!canvas)return false;
         m_brush=new KritaMobileBrushWorkspace(m_engine,canvas,true);
-        m_brush->onSizeAdjusted=[this](qreal size) {
-            auto *manager=m_engine.manager();
-            auto *canvas=manager?manager->canvasBase():nullptr;
-            auto *root=m_host?m_host->nativeCanvas():nullptr;
-            if(!canvas || !root || m_canvasOnly || m_canvasLayoutEditing)return;
-            if(!m_sizePreview)m_sizePreview=new MobileBrushFeedback::SizePreview(root);
-            m_sizePreview->preview(size,canvas->coordinatesConverter()->imageToWidgetTransform());
-        };
+        m_brush->onSizeAdjusted=[this](qreal size) {showBrushSizePreview(size);};
         m_brush->installEventFilter(this);
         m_brush->warmBrushCatalog();
         return true;
