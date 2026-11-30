@@ -276,7 +276,7 @@ void MobileKritaAndroidRuntime::resetCanvasView()
 namespace {
 void dispatchMobileVolume(int code)
 {
-    if(code!=MobileVolumeBindings::Release && (code<=0 || code>8))return;
+    if(code!=MobileVolumeBindings::Release && (code<=0 || code>9))return;
     auto *app=QCoreApplication::instance();
     if(!app)return;
     // Android's Java callback is on the Activity UI thread. The real
@@ -323,7 +323,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_org_krita_android_JNIWrappers_volumeLongPressMs(JNIEnv*,jclass)
 {
     return qBound(80,QSettings().value(
-        QStringLiteral("TabletUi/volumeLongMs"),200).toInt(),1000);
+        QStringLiteral("TabletUi/volumeLongMs"),100).toInt(),1000);
 }
 
 extern "C" JNIEXPORT void JNICALL

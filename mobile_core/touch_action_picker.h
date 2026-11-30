@@ -61,9 +61,11 @@ inline QAction *mobilePickAction(QWidget *parent,const QMenu &menu)
 // Contextual options use a compact list over the canvas. The QMenu
 // supplies action metadata and can be destroyed as soon as this returns.
 #include "transient_panel.h"
+#include "menu_page.h"
 
 inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,const QMenu &menu,
-                                 QObject *receiver,std::function<void(const QVariant &)> picked)
+                                 QObject *receiver,std::function<void(const QVariant &)> picked,
+                                 std::function<bool(const QVariant &)> keepOpen={})
 {
     if(!host || !receiver || !picked ||
        MobileTransientPanel::closeForAnchor(host,anchor))return nullptr;
@@ -98,10 +100,10 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
     MobileTouchScroll::configureList(list);
     layout->addWidget(list);
     const QPointer<QObject> alive=receiver;
-    QObject::connect(list,&QListWidget::itemClicked,panel,[panel,alive,picked](QListWidgetItem *item) {
+    QObject::connect(list,&QListWidget::itemClicked,panel,[panel,alive,picked,keepOpen](QListWidgetItem *item) {
         if(!alive || !item || !(item->flags()&Qt::ItemIsEnabled))return;
         const QVariant value=item->data(Qt::UserRole);
-        panel->close();
+        if(!keepOpen || !keepOpen(value))panel->close();
         if(alive)QTimer::singleShot(0,alive.data(),[picked,value]() {picked(value);});
     });
     panel->anchorTo(anchor,QSize(300,12+rowHeight*list->count()),true);
@@ -136,12 +138,14 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
         actions.append(action);
     }
     if(actions.isEmpty() && history.isEmpty())return;
-    mobileShowActionList(root,opener,rows,menu,[root,opener,menu,history,actions](const QVariant &value) mutable {
+    auto *panel=mobileShowActionList(root,opener,rows,menu,[root,opener,menu,history,actions](const QVariant &value) mutable {
         if(!root || !root->isVisible())return;
         if(value.toInt()==-1) {
             if(!history.isEmpty()) {
                 const auto previous=history.takeLast();
                 if(previous)mobileShowMenu(root,opener,previous,history);
+                else if(auto *main=root->findChild<QMenu*>(QStringLiteral("_mobileNativeSettingsMenu")))
+                    mobileShowMenu(root,root->findChild<QWidget*>(QStringLiteral("_mobileNativeMoreButton")),main);
             }
             return;
         }
@@ -150,6 +154,32 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
         if(auto *submenu=chosen->menu()) {
             history.append(menu);
             mobileShowMenu(root,opener,submenu,history);
-        } else chosen->trigger();
+        } else {
+            if(chosen->property("mobileSettingsPage").toBool())
+                MobileMenuPage::pending()={root,opener,[root,opener,menu,history]() {
+                    if(root && menu) {
+                        auto *anchor=opener?opener.data():root->findChild<QWidget*>(QStringLiteral("_mobileNativeMoreButton"));
+                        mobileShowMenu(root,anchor,menu,history);
+                    }
+                },{}};
+            chosen->trigger();
+        }
+    },[actions](const QVariant &value) {
+        const auto action=actions.value(value.toInt());
+        return action && action->property("mobileKeepMenuOpen").toBool();
     });
+    if(panel) {
+        panel->onRefresh=[panel,actions]() {
+            auto *list=panel->findChild<QListWidget*>();if(!list)return;
+            for(int i=0;i<list->count();++i) {
+                auto *row=list->item(i);const int index=row->data(Qt::UserRole).toInt();
+                if(!row->data(Qt::UserRole).isValid() || index<0)continue;
+                const auto action=actions.value(index);if(!action)continue;
+                row->setText((action->isCheckable() && action->isChecked()?QStringLiteral("✓  "):QString())+
+                    QString(action->text()).remove(QLatin1Char('&'))+(action->menu()?QStringLiteral("  ›"):QString()));
+            }
+        };
+        for(const auto &action:actions)if(action)
+            QObject::connect(action,&QAction::changed,panel,&MobileTransientPanel::requestRefresh);
+    }
 }

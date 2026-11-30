@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 30 — anchored Settings pages and faster regular picker hold
+
+- Volume Up hold now temporarily selects Krita's regular Color Sampler, restoring the previous tool on release. The default hold threshold is 100 ms. A one-time migration replaces the prior Blur/200 ms defaults; other explicit bindings/delays remain supported. Blur stays available as a custom hold binding; Down hold remains temporary Eraser.
+- Workspace Settings, Touch/Pressure/Buttons, Keyboard shortcuts, Settings presets and Customize toolbar commands use anchored canvas pages with Back to their originating menu. Nested touch gestures, finger calibration, shortcut editing and command selection retain an anchored Back route. Existing controls/settings writes are reused; Back applies the current page, outside dismissal cancels unsaved pages, and host teardown rejects safely. Existing Edit UI Layout remains the sole geometry editor.
+- Floating wheel, lighting sphere and wheel-history settings toggle in place with live checkmarks, retaining the current menu and submenu Back history.
+- Three native Qt/AddressSanitizer checks pass (settings page transfer/nesting/edit preservation/dismissal/toggles, volume defaults/migration/customization, transient panels), along with production Java volume handling and nine Python tests. Android compilation pending. Phone behavior remains unverified; no APK upload requested.
+
 ## November 30 — immersive resume, held volume tools and picker keys
 
 - Android re-applies immersive bars on resume/focus and once after Qt settles (250 ms), without relying on the stale inFullScreen cache. The Studio fullscreen entry point always schedules the fullscreen policy; pause removes pending work. Edge-to-edge/camera handling and transient system-bar swipes remain supported.

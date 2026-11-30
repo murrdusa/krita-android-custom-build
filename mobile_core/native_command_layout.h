@@ -119,6 +119,7 @@ public:
         auto *toolbars=preferences;
         layout->m_toolbarsMenu=toolbars;
         auto *commandsAction=toolbars->addAction(QObject::tr("Customize toolbar commands…"));
+        commandsAction->setProperty("mobileSettingsPage",true);
         QObject::connect(commandsAction,&QAction::triggered,layout,[layout]() {
             QTimer::singleShot(0,layout,[layout]() {layout->editToolbar();});
         });
@@ -1144,7 +1145,7 @@ private:
         layout->addWidget(cancel);
         QObject::connect(cancel,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
         cancel->button(QDialogButtonBox::Cancel)->setFocus(Qt::OtherFocusReason);
-        return dialog.exec()==QDialog::Accepted?selected:QString();
+        return MobileMenuPage::exec(dialog,MobileMenuPage::nested(),QSize(320,500))==QDialog::Accepted?selected:QString();
     }
 
     void editToolbar()
@@ -1153,6 +1154,7 @@ private:
         const QPointer<MobileNativeCommandLayout> alive(this);
         const QPointer<QWidget> owner(m_toolbar->window());
         if(!owner)return;
+        const auto navigation=MobileMenuPage::take();
         m_editing=true;
         const auto editing=qScopeGuard([alive]() {
             if(alive)alive->m_editing=false;
@@ -1347,7 +1349,7 @@ private:
         layout->addWidget(buttons);
         refillBars();
         sync(list->currentRow());
-        if(dialog.exec()!=QDialog::Accepted || !alive || !owner)return;
+        if(MobileMenuPage::exec(dialog,navigation,QSize(320,560))!=QDialog::Accepted || !alive || !owner)return;
         // Android may accept a dialog without moving focus out of the
         // currently edited QLineEdit. Commit its current text explicitly.
         if(current>0 && current<bars.size() &&

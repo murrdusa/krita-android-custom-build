@@ -19,7 +19,7 @@
     private void fireStudioVolumeHold() {
         if (tabletVolumeHeldKey == -1 || tabletVolumeLongAction == 0) return;
         tabletVolumeDidRepeat = true;
-        tabletVolumeTemporary = tabletVolumeLongAction == 7 || tabletVolumeLongAction == 8;
+        tabletVolumeTemporary = tabletVolumeLongAction == 7 || tabletVolumeLongAction == 8 || tabletVolumeLongAction == 9;
         JNIWrappers.volumeExecute(tabletVolumeLongAction);
     }
 

@@ -51,6 +51,7 @@ public:
            window->nativeViewPort())return false;
 
         QSettings gestureSettings;
+        MobileVolumeBindings::installDefaults(gestureSettings);
         const QString cursorMigration=QStringLiteral("MobileStudio/hiddenBrushCursor");
         if(!gestureSettings.value(cursorMigration,false).toBool()) {
             KisConfig config(false);
@@ -243,9 +244,9 @@ public:
         QObject::connect(colorAction,&QAction::triggered,window,
                          [workspace]() {workspace->toggleColor();});
         QObject::connect(colorWheelAction,&QAction::triggered,workspace,
-                         [workspace]() {workspace->toggleStandaloneColorWheel();});
+                         [workspace,colorWheelAction]() {workspace->toggleStandaloneColorWheel();colorWheelAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool());});
         QObject::connect(lightingSphereAction,&QAction::triggered,workspace,
-                         [workspace]() {workspace->toggleLightingSphere();});
+                         [workspace,lightingSphereAction]() {workspace->toggleLightingSphere();lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());});
         QObject::connect(toolsAction,&QAction::triggered,window,
                          [workspace]() {workspace->chooseTool();});
         QObject::connect(optionsAction,&QAction::triggered,window,
@@ -481,10 +482,19 @@ public:
         QObject::connect(presetsAction,&QAction::triggered,workspace,[workspace]() {
             workspace->openSettingsPresets();
         });
+        for(auto *action:{settingsAction,inputAction,keyboardAction,presetsAction})action->setProperty("mobileSettingsPage",true);
+        for(auto *action:{colorWheelAction,lightingSphereAction}) {
+            action->setCheckable(true);action->setProperty("mobileKeepMenuOpen",true);
+        }
+        QObject::connect(preferences,&QMenu::aboutToShow,workspace,[colorWheelAction,lightingSphereAction]() {
+            colorWheelAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool());
+            lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());
+        });
         preferences->addActions({settingsAction,inputAction,keyboardAction});
         preferences->addActions({colorWheelAction,lightingSphereAction});
         auto *wheelHistory=preferences->addAction(QObject::tr("Show recent colors below floating wheel"));
         workspace->bindWheelHistory(wheelHistory);
+        wheelHistory->setProperty("mobileKeepMenuOpen",true);
         preferences->addAction(presetsAction);
         QList<QAction*> moreActions{preferences->menuAction()};
         for(auto *menu:{filtersMenu,documentMenu,drawingMenu,selectionMenu,viewMenu})

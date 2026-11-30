@@ -815,7 +815,7 @@ public:
         layout->addWidget(buttons);
         connect(buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
         connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-        if(dialog.exec()!=QDialog::Accepted || !alive ||
+        if(MobileMenuPage::exec(dialog,MobileMenuPage::nested(),QSize(320,560))!=QDialog::Accepted || !alive ||
            (parent && !owner))return;
         for(const auto &row:rows) {
             if(row.second->currentIndex()==0)settings.remove(row.first);
@@ -827,11 +827,26 @@ public:
     }
 
     // Qt's native brush input still decides which gestures are painting.
+    MobileMenuPage::Context settingsNavigation()
+    {
+        auto context=MobileMenuPage::take();
+        if(context.host)return context;
+        context=MobileMenuPage::nested();
+        if(context.host)return context;
+        auto *canvas=m_host?m_host->nativeCanvas():nullptr;
+        if(!canvas)return {};
+        const QPointer<QWidget> root=canvas;
+        const QPointer<QMenu> menu=m_host->findChild<QMenu*>(QStringLiteral("mobileSettingsGroup"));
+        const QPointer<QWidget> anchor=canvas->findChild<QWidget*>(QStringLiteral("_mobileNativeMoreButton"));
+        return {root,anchor,[root,anchor,menu]() {if(root && menu)mobileShowMenu(root,anchor,menu);},{}};
+    }
+
     void openInputSettings()
     {
         if(!m_host)return;
+        const auto navigation=settingsNavigation();
         QPointer<MobileLightweightCanvasHost> host=m_host;
-        QTimer::singleShot(0,this,[this,host]() {
+        QTimer::singleShot(0,this,[this,host,navigation]() {
             if(!host)return;
             // Keep the stack-owned dialog out of the Android window's
             // QObject child tree: host teardown during exec() must only
@@ -907,7 +922,7 @@ public:
                 MobileFingerPressureCalibrationDialog calibration(&dialog);
                 QObject::connect(&dialog,&QDialog::rejected,
                                  &calibration,&QDialog::reject);
-                calibration.exec();
+                MobileMenuPage::exec(calibration,MobileMenuPage::nested(),QSize(320,560));
             });
 
             auto *gestures=new QPushButton(QObject::tr("Touch gestures…"),body);
@@ -1040,8 +1055,9 @@ public:
                 combo->addItem(QObject::tr("Brush size -"),6);
                 combo->addItem(QObject::tr("Blur while held"),7);
                 combo->addItem(QObject::tr("Eraser while held"),8);
+                combo->addItem(QObject::tr("Color picker while held"),9);
                 if(!QString::fromLatin1(key).endsWith(QStringLiteral("Long"))) {
-                    combo->removeItem(combo->findData(8));combo->removeItem(combo->findData(7));
+                    combo->removeItem(combo->findData(9));combo->removeItem(combo->findData(8));combo->removeItem(combo->findData(7));
                 }
                 const QString setting=QString::fromLatin1(key);
                 combo->setCurrentIndex(qMax(0,combo->findData(
@@ -1059,12 +1075,12 @@ public:
             addVolume(QObject::tr("Volume down / hold"),
                 "TabletUi/volumeDownLong",8);
             addVolume(QObject::tr("Volume up / hold"),
-                "TabletUi/volumeUpLong",7);
+                "TabletUi/volumeUpLong",9);
             auto *holdMs=new QSpinBox(body);
             holdMs->setRange(80,1000);
             holdMs->setSuffix(QObject::tr(" ms"));
             holdMs->setValue(qBound(80,settings.value(
-                QStringLiteral("TabletUi/volumeLongMs"),200).toInt(),1000));
+                QStringLiteral("TabletUi/volumeLongMs"),100).toInt(),1000));
             form->addRow(QObject::tr("Volume hold threshold"),holdMs);
             QObject::connect(holdMs,QOverload<int>::of(&QSpinBox::valueChanged),
                 &dialog,[](int value) {
@@ -1074,7 +1090,7 @@ public:
             auto *done=new QPushButton(QObject::tr("Done"),&dialog);
             outer->addWidget(done);
             QObject::connect(done,&QPushButton::clicked,&dialog,&QDialog::accept);
-            dialog.exec();
+            MobileMenuPage::exec(dialog,navigation,QSize(320,560));
         });
     }
 
@@ -1118,7 +1134,15 @@ public:
         m_volumeSize=provider->size();m_volumeOpacity=provider->opacity();m_volumeFlow=provider->flow();
         m_volumeEraser=provider->eraserMode();
         armEyedropper(false);
-        if(code==7) {
+        if(code==9) {
+            bool selected=false;
+            for(const auto &tool:m_engine.tools()) {
+                if(tool.id.section(QLatin1Char('/'),-1)==QStringLiteral("KisToolColorSampler")) {
+                    selected=m_engine.selectTool(tool.id);break;
+                }
+            }
+            if(!selected) {endVolumeTool();return false;}
+        } else if(code==7) {
             if(!ensureBrushControls() || !m_brush->activateTemporaryBlur()) {endVolumeTool();return false;}
             provider->setSize(m_volumeSize);
         } else {
@@ -1139,8 +1163,8 @@ public:
     bool dispatchVolumeAction(int code)
     {
         if(code==MobileVolumeBindings::Release) {endVolumeTool();return true;}
-        if(!m_engine.hasDocument() || QApplication::activeModalWidget() || m_canvasLayoutEditing)return false;
-        if(code==7 || code==8)return beginVolumeTool(code);
+        if(!m_engine.hasDocument() || QApplication::activeModalWidget() || MobileMenuPage::active().parentPage || m_canvasLayoutEditing)return false;
+        if(code==7 || code==8 || code==9)return beginVolumeTool(code);
         QAction *action=nullptr;
         switch(code) {
         case 1: action=m_volumeUndo;break;
@@ -1303,10 +1327,12 @@ public:
     {
         auto *canvas=m_host?m_host->nativeCanvas():nullptr;
         if(!canvas)return;
+        const auto navigation=settingsNavigation();
         auto *panel=new MobileTransientPanel(canvas);
         panel->setAccessibleName(tr("Settings presets"));
-        panel->anchorTo(nullptr,QSize(390,440));
+        panel->anchorTo(navigation.anchor,QSize(320,440),true);
         auto *layout=new QVBoxLayout(panel);
+        MobileMenuPage::addBack(panel,layout,navigation);
         auto *name=new QLineEdit(panel);
         name->setPlaceholderText(tr("Preset name"));
         name->setMaxLength(64);
@@ -1390,7 +1416,8 @@ public:
     void openSettings()
     {
         if(!m_host)return;
-        QTimer::singleShot(0,this,[this]() {
+        const auto navigation=settingsNavigation();
+        QTimer::singleShot(0,this,[this,navigation]() {
             if(!m_host)return;
             const QPointer<MobileLightweightCanvasHost> host=m_host;
             const QPointer<MobileKritaNativeWorkspace> alive(this);
@@ -1537,7 +1564,7 @@ public:
             // Android can destroy the workspace while exec() is open.
             // Closing the dialog must not resume settings writes through
             // a deleted this pointer after the nested event loop exits.
-            if(dialog.exec()!=QDialog::Accepted || !alive || !host)return;
+            if(MobileMenuPage::exec(dialog,navigation,QSize(320,520))!=QDialog::Accepted || !alive || !host)return;
             const int panelMode=persistentPanels->currentData().toInt();
             m_keepLayers=bool(panelMode&1);
             m_keepColor=bool(panelMode&2);
@@ -1601,6 +1628,7 @@ public:
     {
         if(!m_host)return;
         const QPointer<MobileLightweightCanvasHost> host=m_host;
+        const auto navigation=settingsNavigation();
         QDialog dialog;
         dialog.setWindowModality(Qt::ApplicationModal);
         QObject::connect(host.data(),&QObject::destroyed,
@@ -1692,13 +1720,13 @@ public:
                 save(shortcuts,false);
             });
             keys->setFocus();
-            if(editor.exec()==QDialog::Accepted && action)item->setText(label(action));
+            if(MobileMenuPage::exec(editor,MobileMenuPage::nested(),QSize(320,300))==QDialog::Accepted && action)item->setText(label(action));
         });
         auto *done=new QPushButton(tr("Done"),&dialog);
         connect(done,&QPushButton::clicked,&dialog,&QDialog::accept);
         layout->addWidget(done);
         done->setFocus();
-        dialog.exec();
+        MobileMenuPage::exec(dialog,navigation,QSize(320,520));
     }
 
     void refresh()
