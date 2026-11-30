@@ -37,12 +37,15 @@ int main(int argc,char **argv) {
         require(MobileMenuPage::exec(donor,navigation)==QDialog::Rejected,"outside dismissal must cancel page");settle();require(resumed==1,"outside dismissal unexpectedly reopened menu");
     }
     {
+        QWidget floating(&host);floating.setGeometry(0,0,600,700);floating.hide();
         QMenu source("Settings");QAction wheel("Floating color wheel");wheel.setCheckable(true);wheel.setProperty("mobileKeepMenuOpen",true);source.addAction(&wheel);
+        QObject::connect(&wheel,&QAction::triggered,&floating,[&](){floating.show();floating.raise();});
         QMenu child("Submenu");source.addMenu(&child);child.addAction("Leaf");
         mobileShowMenu(&host,&anchor,&source);settle();QPointer<MobileTransientPanel> panel=page(host);require(panel,"menu missing");
         auto *list=panel->findChild<QListWidget*>();require(list && list->count()==3,"menu rows mismatch");
         Q_EMIT list->itemClicked(list->item(1));settle();
         require(panel && panel->isVisible() && wheel.isChecked(),"wheel toggle closed menu");
+        require(panel->isAncestorOf(host.childAt(panel->geometry().center())),"new floating widget covered the settings menu");
         require(list->item(1)->text().startsWith(QStringLiteral("✓")) && list->item(0)->text()==QString("Settings"),"toggle checkmark/title did not refresh correctly");
         Q_EMIT list->itemClicked(list->item(1));settle();require(panel && !wheel.isChecked(),"second toggle lost menu");
         Q_EMIT list->itemClicked(list->item(2));settle();require(!panel,"submenu did not replace parent menu");

@@ -171,6 +171,7 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
     if(panel) {
         panel->onRefresh=[panel,actions]() {
             auto *list=panel->findChild<QListWidget*>();if(!list)return;
+            panel->raise(); // A newly shown floating widget must stay behind its settings menu.
             for(int i=0;i<list->count();++i) {
                 auto *row=list->item(i);const int index=row->data(Qt::UserRole).toInt();
                 if(!row->data(Qt::UserRole).isValid() || index<0)continue;
