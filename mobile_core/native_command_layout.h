@@ -99,7 +99,9 @@ public:
         menu->setObjectName(QStringLiteral("_mobileNativeSettingsMenu"));
         menu->setTitle(QObject::tr("Settings and commands"));
         QObject::connect(settings,&QAction::triggered,menu,[canvas,more,menu]() {
-            mobileShowMenu(canvas,more,menu);
+            const bool tools=menu->property("mobileActiveTab").toInt()==1;
+            auto *tab=tools?menu->findChild<QMenu*>(QStringLiteral("_mobileNativeToolsMenu")):menu;
+            mobileShowMenu(canvas,more,tab?tab:menu);
         });
 
         QMenu *preferences=nullptr;
@@ -111,7 +113,12 @@ public:
             }
         }
         if(!preferences)preferences=new QMenu(QObject::tr("Settings"),menu);
-        menu->addMenu(preferences);
+        auto *toolsTab=new QMenu(QObject::tr("Tools"),menu);
+        toolsTab->setObjectName(QStringLiteral("_mobileNativeToolsMenu"));
+        menu->setProperty("mobileMenuTabs",true);
+        toolsTab->setProperty("mobileMenuTabs",true);
+        // Keep the preferences source for action ownership and dynamic state.
+        QObject::connect(menu,&QMenu::aboutToShow,preferences,[preferences]() {Q_EMIT preferences->aboutToShow();});
         auto *edit=preferences->addAction(QObject::tr("Edit UI Layout…"));
         QObject::connect(edit,&QAction::triggered,layout,[layout]() {
             QTimer::singleShot(0,layout,[layout]() {layout->editCanvasLayout();});
@@ -127,9 +134,14 @@ public:
         for(const auto &id:defaults)
             if(auto action=commands.value(id))drawing->addAction(action);
         drawing->menuAction()->setVisible(!drawing->isEmpty());
+        drawing->menuAction()->setProperty("mobileToolsTab",true);
+        for(auto *action:preferences->actions())
+            (action->property("mobileToolsTab").toBool()?toolsTab:menu)->addAction(action);
+        if(auto tools=commands.value(QStringLiteral("tools")))toolsTab->addAction(tools);
+        layout->m_toolbarsMenu=menu;
         for(QAction *action:moreActions) {
             if(!action || action==preferences->menuAction())continue;
-            menu->addAction(action);
+            (action->property("mobileToolsTab").toBool()?toolsTab:menu)->addAction(action);
         }
 
         if(canvasOnly) {

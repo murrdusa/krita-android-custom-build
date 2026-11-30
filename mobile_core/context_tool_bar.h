@@ -99,6 +99,7 @@ public:
         m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         MobileTouchScroll::configure(m_scroll);
+        MobileTouchScroll::restrictAxis(m_scroll,Qt::Horizontal);
         layout->addWidget(m_scroll,1);
         // Restore the native-options shortcut as requested. The active
         // tool chip remains the separate All Tools picker.

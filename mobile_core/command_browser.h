@@ -12,6 +12,7 @@
 #include <QAction>
 #include <QColor>
 #include "transient_panel.h"
+#include "menu_page.h"
 #include <memory>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -52,7 +53,7 @@ class MobileCommandBrowser final
     }
 
 public:
-    static void open(const MobileEngineBridge &engine,QWidget *parent)
+    static void open(const MobileEngineBridge &engine,QWidget *parent,MobileMenuPage::Context origin={})
     {
         if(!parent)return;
         for(auto *existing:parent->findChildren<QFrame*>(QStringLiteral("mobileCommandBrowser"),
@@ -121,7 +122,7 @@ public:
         auto *panel=new MobileTransientPanel(parent);
         panel->setObjectName(QStringLiteral("mobileCommandBrowser"));
         panel->setAccessibleName(i18n("All Krita Commands"));
-        panel->anchorTo(nullptr,QSize(535,725));
+        panel->anchorTo(origin.anchor,QSize(320,540),true);
         auto *layout=new QVBoxLayout(panel);
         layout->setContentsMargins(9,8,9,9);
         layout->setSpacing(6);
@@ -139,12 +140,14 @@ public:
         layout->addWidget(search);
         auto *list=new QListWidget(panel);
         list->setUniformItemSizes(true);
+        list->setTextElideMode(Qt::ElideRight);
+        list->setMinimumWidth(0);
         MobileTouchScroll::configureList(list);
         layout->addWidget(list,1);
         const auto catalog=std::make_shared<const QVector<MenuItem>>(std::move(tree));
         const auto folder=std::make_shared<int>(0);
         const auto view=MobileViewIdentityGuard::uniqueActive(engine.openDocuments());
-        const auto render=[catalog,folder,list,search,breadcrumb,back]() {
+        const auto render=[catalog,folder,list,search,breadcrumb,back,origin]() {
             const auto &tree=*catalog;
             list->clear();
             const QString term=search->text().trimmed();
@@ -153,7 +156,7 @@ public:
             breadcrumb->setText(searching?
                 i18n("Search across all menus"):
                 current.isEmpty()?i18n("All menus"):current);
-            back->setEnabled(searching || *folder!=0);
+            back->setEnabled(searching || *folder!=0 || bool(origin.back));
             if(searching) {
                 // Search across every nested menu, not just the current
                 // section. Show full parent paths to disambiguate labels.
@@ -188,11 +191,13 @@ public:
             }
         };
         QObject::connect(search,&QLineEdit::textChanged,panel,render);
-        QObject::connect(back,&QPushButton::clicked,panel,[catalog,folder,search,render]() {
+        QObject::connect(back,&QPushButton::clicked,panel,[catalog,folder,search,render,panel,origin]() {
             if(!search->text().isEmpty())search->clear();
             else if(*folder!=0) {
                 *folder=qMax(0,catalog->at(*folder).parent);
                 render();
+            } else if(origin.back) {
+                panel->close();if(origin.host)QTimer::singleShot(0,origin.host,origin.back);
             }
         });
         QObject::connect(list,&QListWidget::itemClicked,panel,

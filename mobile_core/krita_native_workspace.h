@@ -610,9 +610,10 @@ public:
     {
         if(!m_host || !m_engine.hasDocument())return;
         QPointer<MobileLightweightCanvasHost> host=m_host;
+        const auto navigation=settingsNavigation();
         // Let the invoking menu close before adding the browser to the canvas.
-        QTimer::singleShot(0,this,[this,host]() {
-            if(host)MobileCommandBrowser::open(m_engine,host->nativeCanvas());
+        QTimer::singleShot(0,this,[this,host,navigation]() {
+            if(host)MobileCommandBrowser::open(m_engine,host->nativeCanvas(),navigation);
         });
     }
 
@@ -836,7 +837,7 @@ public:
         auto *canvas=m_host?m_host->nativeCanvas():nullptr;
         if(!canvas)return {};
         const QPointer<QWidget> root=canvas;
-        const QPointer<QMenu> menu=m_host->findChild<QMenu*>(QStringLiteral("mobileSettingsGroup"));
+        const QPointer<QMenu> menu=canvas->findChild<QMenu*>(QStringLiteral("_mobileNativeSettingsMenu"));
         const QPointer<QWidget> anchor=canvas->findChild<QWidget*>(QStringLiteral("_mobileNativeMoreButton"));
         return {root,anchor,[root,anchor,menu]() {if(root && menu)mobileShowMenu(root,anchor,menu);},{}};
     }
@@ -874,7 +875,10 @@ public:
             form->setRowWrapPolicy(QFormLayout::WrapAllRows);
             form->setVerticalSpacing(10);
             scroll->setWidget(body);
-            outer->addWidget(scroll,1);
+            auto *tabs=new QTabBar(&dialog);tabs->setExpanding(true);tabs->setUsesScrollButtons(false);
+            tabs->addTab(tr("Touch & pen"));tabs->addTab(tr("Buttons"));outer->addWidget(tabs);
+            auto *pages=new QStackedWidget(&dialog);pages->addWidget(scroll);outer->addWidget(pages,1);
+            connect(tabs,&QTabBar::currentChanged,pages,&QStackedWidget::setCurrentIndex);
             QSettings settings;
 
             auto *penMaximum=new MobileTouchSlider(body);
@@ -1026,6 +1030,11 @@ public:
                     QSettings().setValue(QStringLiteral("TabletUi/pinchMs"),value);
                 });
 
+            auto *buttonScroll=new QScrollArea(pages);buttonScroll->setWidgetResizable(true);
+            buttonScroll->setFrameShape(QFrame::NoFrame);MobileTouchScroll::configure(buttonScroll);
+            body=new QWidget(buttonScroll);body->setObjectName(QStringLiteral("mobileButtonSettingsBody"));
+            form=new QFormLayout(body);form->setRowWrapPolicy(QFormLayout::WrapAllRows);form->setVerticalSpacing(8);
+            buttonScroll->setWidget(body);pages->addWidget(buttonScroll);
             auto *volume=new QCheckBox(QObject::tr(
                 "Use volume keys for drawing actions"),body);
             volume->setChecked(settings.value(
@@ -2611,6 +2620,7 @@ private:
             m_sizePreview->preview(size,canvas->coordinatesConverter()->imageToWidgetTransform());
         };
         m_brush->installEventFilter(this);
+        m_brush->warmBrushCatalog();
         return true;
     }
 

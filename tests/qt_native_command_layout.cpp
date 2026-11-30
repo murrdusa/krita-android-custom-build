@@ -164,17 +164,18 @@ int main(int argc,char **argv)
     auto *secondMore=secondCanvas->findChild<QToolButton*>(QStringLiteral("_mobileNativeMoreButton"));
     auto *secondMenu=secondMore?secondMore->findChild<QMenu*>(QString(),Qt::FindDirectChildrenOnly):nullptr;
     verify(secondMenu,"second toolbar lost its Settings menu");
-    auto *settingsGroup=secondMenu->actions().first()->menu();
-    verify(settingsGroup && settingsGroup->title()==QStringLiteral("Settings"),
-           "Settings is not the first group");
+    auto *settingsGroup=secondMenu;
+    verify(settingsGroup->property("mobileMenuTabs").toBool(),"Main/Tools tabs missing");
     verify(settingsGroup->actions().last()==presets,"settings presets were not last");
     QMenu *fallbackMenu=nullptr;
     bool hasCustomization=false;
     for(auto *action:settingsGroup->actions()) {
         if(action->text()==QStringLiteral("Customize toolbar commands…"))hasCustomization=true;
-        if(action->text()==QStringLiteral("Drawing commands"))fallbackMenu=action->menu();
+
     }
-    verify(hasCustomization,"toolbar customization was not accessible directly in Settings");
+    verify(hasCustomization,"toolbar customization was not accessible directly in Main");
+    for(auto *action:secondMenu->findChild<QMenu*>(QStringLiteral("_mobileNativeToolsMenu"))->actions())
+        if(action->text()==QStringLiteral("Drawing commands"))fallbackMenu=action->menu();
     auto *secondBar=secondCanvas->findChild<QFrame*>(QStringLiteral("_mobileNativeToolbar"));
     const auto stripName=QStringLiteral("_mobileToolbarColorHistory");
     auto *topHistory=secondBar->findChild<QFrame*>(stripName);

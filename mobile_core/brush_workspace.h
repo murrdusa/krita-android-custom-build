@@ -36,6 +36,7 @@
 #include <QPalette>
 #include <QPushButton>
 #include "touch_scroll.h"
+#include "brush_capability_cache.h"
 #include <QSettings>
 #include <QScopedValueRollback>
 #include <QScopeGuard>
@@ -408,6 +409,23 @@ public:
         return false;
     }
     void activateMode(int slot) { switchMode(slot); }
+    void warmBrushCatalog()
+    {
+        if(m_catalogWarm)return;
+        m_catalogWarm=new QTimer(this);m_catalogWarm->setInterval(16);
+        connect(m_catalogWarm,&QTimer::timeout,this,[this]() {
+            if(QGuiApplication::applicationState()!=Qt::ApplicationActive)return;
+            const QPointer<KritaMobileBrushWorkspace> alive(this);
+            const QPointer<KisResourceModel> source=model();QElapsedTimer budget;budget.start();
+            while(m_catalogWarmRow<source->rowCount()) {
+                cachedCapabilities(m_catalogWarmRow++);
+                if(!alive || !source)return;
+                if(budget.elapsed()>=4)return;
+            }
+            m_catalogWarm->stop();MobileBrushCapabilityCache::store().flush();
+        });
+        QTimer::singleShot(250,m_catalogWarm,[this]() {m_catalogWarm->start();});
+    }
     void browsePresets(int slot,QAction *action) {openPresetBrowser(slot,action);}
     void dismissPresetBrowser() {if(m_presetBrowser)m_presetBrowser->close();}
 
@@ -786,6 +804,8 @@ private:
         bool blend=false;
         bool convertible=false;
 
+        int flags() const {return int(paint)|(int(eraser)<<1)|(int(blend)<<2)|(int(convertible)<<3);}
+        static PresetCapabilities fromFlags(int value) {return {bool(value&1),bool(value&2),bool(value&4),bool(value&8)};}
         bool supports(int slot) const
         {
             if(slot==0)return paint;
@@ -1043,13 +1063,12 @@ private:
             if(!m_owner)return false;
             const auto idIndex=m_source->index(row,KisAbstractResourceModel::Id,parent);
             const int id=idIndex.data().toInt();
-            const auto cached=m_owner->m_presetCapabilities.constFind(id);
-            if(cached==m_owner->m_presetCapabilities.cend()) {
+            PresetCapabilities available;
+            if(!m_owner->knownCapabilities(row,available)) {
                 m_pending.insert(id,QPersistentModelIndex(idIndex));
                 if(!m_scan.isActive())m_scan.start(1);
                 return false;
             }
-            const auto available=cached.value();
             if(!available.supports(m_slot))return false;
             if(m_category==1)return available.eraser;
             if(m_category==2)return available.blend;
@@ -1122,6 +1141,18 @@ private:
         return m_model;
     }
 
+    bool knownCapabilities(int row,PresetCapabilities &result)
+    {
+        auto *source=model();
+        const int id=source->index(row,KisAbstractResourceModel::Id).data().toInt();
+        const auto found=m_presetCapabilities.constFind(id);
+        if(found!=m_presetCapabilities.cend()) {result=found.value();return true;}
+        if(source->index(row,KisAbstractResourceModel::Dirty).data().toBool())return false;
+        const QString digest=source->index(row,KisAbstractResourceModel::MD5).data().toString();
+        int flags;
+        if(!MobileBrushCapabilityCache::store().lookup(digest,flags))return false;
+        result=PresetCapabilities::fromFlags(flags);m_presetCapabilities.insert(id,result);return true;
+    }
     PresetCapabilities cachedCapabilities(int row)
     {
         const QPointer<KritaMobileBrushWorkspace> self(this);
@@ -1129,9 +1160,11 @@ private:
         const QPersistentModelIndex index(source->index(row,KisAbstractResourceModel::Id));
         if(!index.isValid())return {};
         const int id=index.data().toInt();
-        const auto cached=m_presetCapabilities.constFind(id);
-        if(cached!=m_presetCapabilities.cend())return cached.value();
-        const auto result=capabilities(source->resourceForIndex(index).dynamicCast<KisPaintOpPreset>());
+        PresetCapabilities known;if(knownCapabilities(row,known))return known;
+        const auto preset=source->resourceForIndex(index).dynamicCast<KisPaintOpPreset>();
+        const auto result=capabilities(preset);
+        if(preset && preset->valid() && preset->settings() && !source->index(row,KisAbstractResourceModel::Dirty).data().toBool())
+            MobileBrushCapabilityCache::store().insert(source->index(row,KisAbstractResourceModel::MD5).data().toString(),result.flags());
         if(self && index.isValid() && index.data().toInt()==id)
             m_presetCapabilities.insert(id,result);
         return result;
@@ -1525,6 +1558,24 @@ private:
         panel->setFocusPolicy(Qt::StrongFocus);
         panel->setObjectName(QStringLiteral("mobilePresetBrowser"));
         panel->setAccessibleName(slot==1?i18n("Eraser presets"):slot==2?i18n("Blend presets"):i18n("Brush presets"));
+        auto *loadingLayout=new QVBoxLayout(panel);
+        auto *loading=new QLabel(i18n("Loading brushes…"),panel);
+        loading->setAlignment(Qt::AlignCenter);loadingLayout->addWidget(loading);
+        panel->anchorTo(opener,QSize(510,650),true);panel->present();
+        MobileTouchScroll::dismissTextInput(panel);panel->setFocus(Qt::OtherFocusReason);
+        QTimer::singleShot(40,panel,[workspace=QPointer<KritaMobileBrushWorkspace>(this),drawer=QPointer<MobileTransientPanel>(panel),view,slot,
+                                   action=QPointer<QAction>(action),opener=QPointer<QWidget>(opener),loading]() {
+            if(!workspace || !drawer || !drawer->isVisible() || !view ||
+               view!=MobileViewIdentityGuard::uniqueActive(workspace->m_engine.openDocuments()))return;
+            delete loading;delete drawer->layout();
+            workspace->populatePresetBrowser(slot,action,opener,drawer);
+        });
+    }
+
+    void populatePresetBrowser(int slot,QAction *action,QWidget *opener,MobileTransientPanel *panel)
+    {
+        const auto view=MobileViewIdentityGuard::uniqueActive(m_engine.openDocuments());
+        if(!view || !resources()) {panel->close();return;}
         panel->setStyleSheet(MobileMenuStyle::panel()+QStringLiteral(
             "QListWidget#brushCategories{background:#202126;color:#bfc3ce;border-radius:8px;}"
             "QListWidget#brushCategories::item:selected{background:#394459;color:#e0e7fb;}"));
@@ -1796,7 +1847,7 @@ private:
             categories->setFixedWidth(qBound(82,panel->width()*28/100,134));
         };
         panel->onRefresh=fit;
-        panel->anchorTo(nullptr,QSize(510,650));
+        panel->anchorTo(opener,QSize(510,650),true);
         panel->present();
         panel->setFocus(Qt::OtherFocusReason);
         categories->scrollToItem(categories->currentItem(),QAbstractItemView::EnsureVisible);
@@ -1832,6 +1883,8 @@ private:
     QString m_compositeMode;
     bool m_compositeEraser=false;
     KisResourceModel *m_model=nullptr;
+    QTimer *m_catalogWarm=nullptr;
+    int m_catalogWarmRow=0;
     QHash<int,PresetCapabilities> m_presetCapabilities;
     QTimer *m_refresh=nullptr;
     bool m_syncing=false,m_internalChange=false,m_hasSelectedMode=true;

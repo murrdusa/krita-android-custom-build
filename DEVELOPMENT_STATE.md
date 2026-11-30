@@ -2,6 +2,14 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 30 — Main/Tools tabs, brush cold-open work and list input
+
+- Settings and commands now opens two short tabs: Main directly contains the former Settings entries plus Document/Filters; Tools contains Canvas View, All Krita Commands, Selection, Drawing, Drawing commands, Drawing tools and Keyboard shortcuts. Submenu Back history and the last selected tab are retained. Toolbar fallback menus remain reachable from Main. All Krita Commands is anchored to its opener, with Back to Tools, full hierarchy/search and elided list text instead of a centered large browser.
+- Touch, Pressure & Buttons is divided into compact Touch & pen / Buttons pages. Shared settings forms wrap labels and let scroll content shrink to the viewport. Menu lists lock gesture movement to their vertical axis; explicitly horizontal toolbars retain their intended axis. Item views no longer apply a second QScroller drag dead zone after the shared threshold, and use smoother velocity tracking. Cross-axis swipes still cancel activation.
+- Read-only menu lists/viewport widgets disable input-method targeting. Starting a menu/list gesture releases a previous text field selection/focus and resets/hides its Android input context, targeting the reported teardrop handle without disabling editable search fields.
+- Brush/Erase/Blend pickers show a visible loading view before creating the native model, keep an opener anchor, and classify missing presets progressively. Classifications are persisted by exact resource MD5, shared across picker instances, and bypassed for dirty resources. Short idle warmup batches populate missing entries ahead of first use. Metadata Dirty reads were checked in KisResourceQueryMapper: uncached resources return false without loading. This reduces repeated preset loading across launches; first-ever native resource/thumbnail work can still take time. No native resource or saved brush contents are rewritten by the cache.
+- Six Qt/AddressSanitizer checks pass: Main/Tools/Back and persistent cache, diagonal/cross-axis scrolling and input-focus cleanup, existing mouse/touch/pen scrolling, settings-page lifecycle, native toolbar layout and workspace profiles. Nine Python tests pass. Android compilation pending; phone timing/gesture appearance remains unverified. No APK upload requested.
+
 ## November 30 — anchored Settings pages and faster regular picker hold
 
 - Volume Up hold now temporarily selects Krita's regular Color Sampler, restoring the previous tool on release. The default hold threshold is 100 ms. A one-time migration replaces the prior Blur/200 ms defaults; other explicit bindings/delays remain supported. Blur stays available as a custom hold binding; Down hold remains temporary Eraser.

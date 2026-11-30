@@ -7,6 +7,7 @@
 #include <QScopeGuard>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <QTabBar>
 
 #include "touch_scroll.h"
 
@@ -121,7 +122,7 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
     Q_EMIT menu->aboutToShow();
     if(!root || !menu)return;
     QMenu rows(menu->title());
-    if(!menu->title().isEmpty()) {
+    if(!menu->title().isEmpty() && !menu->property("mobileMenuTabs").toBool()) {
         auto *heading=rows.addAction(menu->title());
         heading->setProperty("mobileSectionHeading",true);
     }
@@ -169,6 +170,27 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
         return action && action->property("mobileKeepMenuOpen").toBool();
     });
     if(panel) {
+        if(menu->property("mobileMenuTabs").toBool()) {
+            const QPointer<QMenu> main=menu->objectName()==QStringLiteral("_mobileNativeToolsMenu")?
+                qobject_cast<QMenu*>(menu->parent()):menu.data();
+            const QPointer<QMenu> tools=main?main->findChild<QMenu*>(QStringLiteral("_mobileNativeToolsMenu")):nullptr;
+            if(main && tools) {
+                auto *tabs=new QTabBar(panel);tabs->setExpanding(true);tabs->setUsesScrollButtons(false);
+                tabs->addTab(QObject::tr("Main"));tabs->addTab(QObject::tr("Tools"));
+                tabs->setCurrentIndex(menu==tools?1:0);
+                auto *list=panel->findChild<QListWidget*>();
+                panel->anchorTo(opener,QSize(300,56+qMax(40,list->fontMetrics().height()+12)*list->count()),true);
+                panel->reposition();
+                if(auto *layout=qobject_cast<QVBoxLayout*>(panel->layout()))layout->insertWidget(0,tabs);
+                QObject::connect(tabs,&QTabBar::currentChanged,panel,[root,opener,main,tools,panel](int index) {
+                    if(!root || !main || !tools)return;
+                    main->setProperty("mobileActiveTab",index);panel->close();
+                    if(root)QTimer::singleShot(0,root,[root,opener,main,tools,index]() {
+                        if(root && main && tools)mobileShowMenu(root,opener,index?tools.data():main.data());
+                    });
+                });
+            }
+        }
         panel->onRefresh=[panel,actions]() {
             auto *list=panel->findChild<QListWidget*>();if(!list)return;
             panel->raise(); // A newly shown floating widget must stay behind its settings menu.

@@ -9,6 +9,8 @@
 #include <QElapsedTimer>
 #include <QListView>
 #include <QLineEdit>
+#include <QInputMethod>
+#include <QEasingCurve>
 #include <QMouseEvent>
 #include <QPersistentModelIndex>
 #include <QScrollBar>
@@ -30,6 +32,13 @@
 
 namespace MobileTouchScroll
 {
+// List gestures must release Android's previous text cursor/selection handle.
+inline void dismissTextInput(QWidget *target) {
+    auto *edit=qobject_cast<QLineEdit*>(QApplication::focusWidget());
+    if(!edit || !target || edit->window()!=target->window() || edit==target || edit->isAncestorOf(target))return;
+    edit->deselect();edit->clearFocus();
+    if(auto *input=QGuiApplication::inputMethod()) {input->reset();input->hide();}
+}
 // Keep native touch inertia. Android also delivers mouse events from
 // touch and pen, including when the starting widget is a child control.
 class MenuPointerFilter final : public QObject
@@ -51,6 +60,18 @@ protected:
     {
         if(event==m_replay)return false;
         const auto type=event->type();
+        if(type==QEvent::TouchBegin || type==QEvent::MouseButtonPress || type==QEvent::TabletPress) {
+            auto *target=qobject_cast<QWidget*>(object);
+            if(type==QEvent::TouchBegin) {
+                const auto *touch=static_cast<QTouchEvent*>(event);
+#if QT_VERSION < QT_VERSION_CHECK(6,0,0)
+                if(!touch->touchPoints().isEmpty())
+                    if(auto *hit=QApplication::widgetAt(touch->touchPoints().first().screenPos().toPoint()))target=hit;
+#endif
+            }
+            for(auto *parent=target;parent;parent=parent->parentWidget())
+                if(parent->property("_mobileMenuScroll").toBool()) {dismissTextInput(target);break;}
+        }
         if(type==QEvent::TabletPress || type==QEvent::TabletMove || type==QEvent::TabletRelease)
             return tabletGap(object,static_cast<QTabletEvent*>(event));
         if(type!=QEvent::MouseButtonPress && type!=QEvent::MouseButtonDblClick &&
@@ -101,9 +122,11 @@ protected:
            QScroller::scroller(m_area->viewport())->state()==QScroller::Inactive) {
             const QPointer<MenuPointerFilter> alive(this);
             const auto area=m_area;
-            area->horizontalScrollBar()->setValue(m_scrollStart.x()-delta.x());
+            if(area->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal))
+                area->horizontalScrollBar()->setValue(m_scrollStart.x()-delta.x());
             if(!alive)return true;
-            if(area)area->verticalScrollBar()->setValue(m_scrollStart.y()-delta.y());
+            if(area && area->property("_mobileScrollAxis").toInt()!=int(Qt::Horizontal))
+                area->verticalScrollBar()->setValue(m_scrollStart.y()-delta.y());
             if(!alive)return true;
         }
         if(type!=QEvent::MouseButtonRelease)return true;
@@ -256,6 +279,7 @@ private:
 
     void begin(Input input,const QPoint &pos)
     {
+        dismissTextInput(m_view);
         m_input=input;
         m_start=m_last=pos;
         m_pressedAt=m_clock.elapsed()+1;
@@ -271,13 +295,16 @@ private:
         if(m_stopTap)m_scroller->stop();
     }
 
-    void move(const QPoint &pos)
+    void move(const QPoint &point)
     {
-        if(m_held || pos==m_last)return;
+        QPoint pos=point;
+        if(m_view->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal))pos.setY(m_start.y());
+        else pos.setX(m_start.x());
+        if(m_held || (pos==m_last && (point-m_start).manhattanLength()<QApplication::startDragDistance()))return;
         m_last=pos;
         const qint64 now=m_clock.elapsed()+1;
         if(!m_dragging) {
-            if((pos-m_start).manhattanLength()<QApplication::startDragDistance())return;
+            if((point-m_start).manhattanLength()<QApplication::startDragDistance())return;
             m_dragging=true;
             m_holdTimer.stop();
             const QPointer<ItemViewPointer> alive(this);
@@ -468,9 +495,12 @@ inline void configure(QAbstractScrollArea *area)
     MenuPointerFilter::install();
     area->setProperty("_mobileMenuScroll",true);
     auto *scroller=QScroller::scroller(area->viewport());
+    area->setProperty("_mobileScrollAxis",int(Qt::Vertical));
     auto properties=scroller->scrollerProperties();
     properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy,
-        QVariant::fromValue(QScrollerProperties::OvershootWhenScrollable));
+        QVariant::fromValue(QScrollerProperties::OvershootAlwaysOff));
+    properties.setScrollMetric(QScrollerProperties::AxisLockThreshold,0.8);
+    properties.setScrollMetric(QScrollerProperties::DragVelocitySmoothingFactor,0.35);
     properties.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy,
         QVariant::fromValue(QScrollerProperties::OvershootWhenScrollable));
     scroller->setScrollerProperties(properties);
@@ -480,6 +510,12 @@ inline void configure(QAbstractScrollArea *area)
     viewport->setAttribute(Qt::WA_AcceptTouchEvents,true);
     QScroller::ungrabGesture(viewport);
     if(auto *view=qobject_cast<QAbstractItemView*>(area)) {
+        view->setAttribute(Qt::WA_InputMethodEnabled,false);
+        viewport->setAttribute(Qt::WA_InputMethodEnabled,false);
+        // ItemViewPointer already applies the tap/drag threshold. Do not
+        // add QScroller's second physical-distance dead zone on top.
+        properties.setScrollMetric(QScrollerProperties::DragStartDistance,0.0);
+        scroller->setScrollerProperties(properties);
         if(!viewport->findChild<QObject*>(QStringLiteral("_mobileItemViewPointer"),
                                          Qt::FindDirectChildrenOnly))
             new ItemViewPointer(view);
@@ -490,6 +526,7 @@ inline void configure(QAbstractScrollArea *area)
 
 inline void restrictAxis(QAbstractScrollArea *area,Qt::Orientation axis)
 {
+    area->setProperty("_mobileScrollAxis",int(axis));
     auto *scroller=QScroller::scroller(area->viewport());
     auto properties=scroller->scrollerProperties();
     properties.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy,
@@ -512,6 +549,9 @@ inline void styleMenuDialog(QDialog &dialog,const QSize &preferred)
 inline void configureList(QAbstractItemView *view,
                           std::function<void(const QModelIndex &)> hold={})
 {
+    view->setMinimumWidth(0);
+    view->setTextElideMode(Qt::ElideRight);
+    if(auto *list=qobject_cast<QListView*>(view))list->setResizeMode(QListView::Adjust);
     view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     view->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
     configure(view);

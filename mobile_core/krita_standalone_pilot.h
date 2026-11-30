@@ -496,6 +496,10 @@ public:
         workspace->bindWheelHistory(wheelHistory);
         wheelHistory->setProperty("mobileKeepMenuOpen",true);
         preferences->addAction(presetsAction);
+        for(auto *action:{viewMenu->menuAction(),selectionMenu->menuAction(),drawingMenu->menuAction(),
+                          commandsAction,keyboardAction,toolsAction})action->setProperty("mobileToolsTab",true);
+        commandsAction->setProperty("mobileSettingsPage",true);
+        toolsAction->setText(QObject::tr("Drawing tools"));
         QList<QAction*> moreActions{preferences->menuAction()};
         for(auto *menu:{filtersMenu,documentMenu,drawingMenu,selectionMenu,viewMenu})
             if(!menu->isEmpty())moreActions.append(menu->menuAction());
