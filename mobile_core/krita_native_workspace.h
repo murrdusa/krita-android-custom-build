@@ -94,6 +94,7 @@
 #include "finger_pressure_calibration.h"
 #include "pen_pressure.h"
 #include "brush_feedback.h"
+#include "volume_bindings.h"
 
 class MobileKritaNativeWorkspace final : public QObject
 {
@@ -1037,6 +1038,11 @@ public:
                 combo->addItem(QObject::tr("Pick color once"),4);
                 combo->addItem(QObject::tr("Brush size +"),5);
                 combo->addItem(QObject::tr("Brush size -"),6);
+                combo->addItem(QObject::tr("Blur while held"),7);
+                combo->addItem(QObject::tr("Eraser while held"),8);
+                if(!QString::fromLatin1(key).endsWith(QStringLiteral("Long"))) {
+                    combo->removeItem(combo->findData(8));combo->removeItem(combo->findData(7));
+                }
                 const QString setting=QString::fromLatin1(key);
                 combo->setCurrentIndex(qMax(0,combo->findData(
                     settings.value(setting,fallback).toInt())));
@@ -1051,9 +1057,9 @@ public:
             addVolume(QObject::tr("Volume up / tap"),
                 "TabletUi/volumeUpShort",2);
             addVolume(QObject::tr("Volume down / hold"),
-                "TabletUi/volumeDownLong",1);
+                "TabletUi/volumeDownLong",8);
             addVolume(QObject::tr("Volume up / hold"),
-                "TabletUi/volumeUpLong",2);
+                "TabletUi/volumeUpLong",7);
             auto *holdMs=new QSpinBox(body);
             holdMs->setRange(80,1000);
             holdMs->setSuffix(QObject::tr(" ms"));
@@ -1080,6 +1086,47 @@ public:
         m_volumeRedo=redo;
     }
 
+    void endVolumeTool()
+    {
+        const auto preset=m_volumePreset;
+        const auto document=m_volumeDocument;
+        const auto canvas=m_volumeCanvas;
+        const auto tool=m_volumeTool;
+        const qreal size=m_volumeSize,opacity=m_volumeOpacity,flow=m_volumeFlow;
+        const bool eraser=m_volumeEraser;
+        m_volumePreset.clear();m_volumeDocument.clear();m_volumeCanvas.clear();m_volumeTool.clear();
+        auto *manager=m_engine.manager();
+        if(!preset || !document || !canvas || !manager || manager->document()!=document || manager->canvasBase()!=canvas)return;
+        m_engine.selectBrushPreset(preset);
+        if(auto *provider=m_engine.brushResources()) {
+            provider->setSize(size);provider->setOpacity(opacity);provider->setFlow(flow);
+        }
+        m_engine.setEraser(eraser);
+        if(!tool.isEmpty())m_engine.selectTool(tool);
+        syncBrushModes();
+    }
+
+    bool beginVolumeTool(int code)
+    {
+        endVolumeTool();
+        auto *manager=m_engine.manager();
+        auto *provider=m_engine.brushResources();
+        if(!manager || !provider || !manager->document() || !manager->canvasBase() || !provider->currentPreset())return false;
+        m_volumePreset=provider->currentPreset();
+        m_volumeDocument=manager->document();m_volumeCanvas=manager->canvasBase();
+        m_volumeTool=m_engine.activeTool();
+        m_volumeSize=provider->size();m_volumeOpacity=provider->opacity();m_volumeFlow=provider->flow();
+        m_volumeEraser=provider->eraserMode();
+        armEyedropper(false);
+        if(code==7) {
+            if(!ensureBrushControls() || !m_brush->activateTemporaryBlur()) {endVolumeTool();return false;}
+            provider->setSize(m_volumeSize);
+        } else {
+            m_engine.freehandBrush();m_engine.setEraser(true);
+        }
+        syncBrushModes();return true;
+    }
+
     void resetCanvasView()
     {
         if(!m_engine.hasDocument())return;
@@ -1091,13 +1138,15 @@ public:
 
     bool dispatchVolumeAction(int code)
     {
-        if(!m_engine.hasDocument())return false;
+        if(code==MobileVolumeBindings::Release) {endVolumeTool();return true;}
+        if(!m_engine.hasDocument() || QApplication::activeModalWidget() || m_canvasLayoutEditing)return false;
+        if(code==7 || code==8)return beginVolumeTool(code);
         QAction *action=nullptr;
         switch(code) {
         case 1: action=m_volumeUndo;break;
         case 2: action=m_volumeRedo;break;
         case 3: action=m_engine.action("erase_action");break;
-        case 4: action=m_engine.action("tablet_pick_once");break;
+        case 4: action=m_eyedropper;break;
         case 5: action=m_engine.action("increase_brush_size");break;
         case 6: action=m_engine.action("decrease_brush_size");break;
         default: return false;
@@ -1682,6 +1731,7 @@ public:
 
     void hidePanels()
     {
+        endVolumeTool();
         armEyedropper(false);
         MobileToolBrowser::dismiss(m_host);
         ++m_brushRequest;
@@ -1995,6 +2045,7 @@ private:
             clearToolbarPreview();
             return false;
         }
+        if(type==QEvent::ApplicationDeactivate)endVolumeTool();
         if(m_eyedropperArmed && type==QEvent::KeyPress &&
            static_cast<QKeyEvent*>(event)->key()==Qt::Key_Escape) {
             armEyedropper(false);
@@ -2882,6 +2933,12 @@ private:
     bool m_samplingSphere=false;
     QPointer<MobileContextToolBar> m_contextToolBar;
     QPointer<QToolButton> m_selectionDismiss,m_cloneSourceButton;
+    KisPaintOpPresetSP m_volumePreset;
+    QPointer<KisDocument> m_volumeDocument;
+    QPointer<KisCanvas2> m_volumeCanvas;
+    QString m_volumeTool;
+    qreal m_volumeSize=1,m_volumeOpacity=1,m_volumeFlow=1;
+    bool m_volumeEraser=false;
     QPointer<QAction> m_volumeUndo;
     QPointer<QAction> m_volumeRedo;
     QPointer<MobileToolbarDragPreview> m_toolbarPreview;

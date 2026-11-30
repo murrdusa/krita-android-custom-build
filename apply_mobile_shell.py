@@ -484,7 +484,7 @@ def main(root:Path):
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/layout_snap.h").write_text(
         (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
-    for header in ("pen_pressure.h","brush_feedback.h"):
+    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h"):
         (root/"libs/ui"/header).write_text((own/"mobile_core"/header).read_text(encoding="utf-8"),encoding="utf-8")
     paint_file=root/"libs/ui/tool/kis_tool_paint.cc"
     paint=one(paint_file.read_text(encoding="utf-8"),'#include "kis_tool_paint.h"',
@@ -2228,13 +2228,41 @@ install(FILES org.kde.krita.desktop''',
                     : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
                 getWindow().setAttributes(params);
             }""", "retain edge-to-edge camera layout after Qt fullscreen changes")
-    activity=one(activity, "    private void trySetFullScreen(boolean fullScreen) {", """    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && inFullScreen) trySetFullScreen(true);
+    activity=one(activity, "    private void trySetFullScreen(boolean fullScreen) {", """    // Studio stays immersive; Qt's cached fullscreen boolean may survive
+    // while Android restores the bars or Qt changes flags during resume.
+    private final Runnable studioRestoreFullscreen = () -> {
+        if (hasWindowFocus() && !isFinishing()) trySetFullScreen(true);
+    };
+
+    private void scheduleStudioFullscreen() {
+        android.view.View decor = getWindow().getDecorView();
+        decor.removeCallbacks(studioRestoreFullscreen);
+        decor.post(studioRestoreFullscreen);
+        decor.postDelayed(studioRestoreFullscreen, 250);
     }
 
-    private void trySetFullScreen(boolean fullScreen) {""", "restore immersive cutout layout after returning to the app")
+    @Override
+    public void onResume() {
+        super.onResume();
+        scheduleStudioFullscreen();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) scheduleStudioFullscreen();
+        else cancelStudioVolume();
+    }
+
+    private void trySetFullScreen(boolean fullScreen) {""", "restore immersive flags after Qt and Android resume")
+    activity=one(activity, """        if (fullScreen != inFullScreen) {
+            runOnUiThread(() -> trySetFullScreen(fullScreen));
+        }""", """        // Fullscreen is the Studio window policy, including after Qt
+        // temporarily reports a non-fullscreen window during resume.
+        runOnUiThread(this::scheduleStudioFullscreen);""", "reapply immersive policy even when Qt cached flags match")
+    activity=one(activity, "        super.onPause();", """        cancelStudioVolume();
+        getWindow().getDecorView().removeCallbacks(studioRestoreFullscreen);
+        super.onPause();""", "release temporary tools before Android pause")
     activity=one(activity,
         '''        if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (!JNIWrappers.hasMainWindowLoaded()) {''',
@@ -2628,6 +2656,19 @@ install(FILES org.kde.krita.desktop''',
     }
 
     public static long studioCutoutInsets() {""","expose Android process exit diagnostics to the Studio")
+    volume_start=activity.index("    // Tablet buttons: normal actions fire on release.")
+    volume_end=activity.index("        if (keyCode == KeyEvent.KEYCODE_BACK)",volume_start)
+    activity=activity[:volume_start]+(own/"mobile_core/studio_volume_input.java.inc").read_text(encoding="utf-8")+"""
+    @Override
+    public boolean onKeyDown(final int keyCode, final KeyEvent event) {
+        if (studioVolumeDown(keyCode,event)) return true;
+        return super.onKeyDown(keyCode,event);
+    }
+
+    @Override
+    public boolean onKeyUp(final int keyCode, final KeyEvent event) {
+        if (studioVolumeUp(keyCode,event)) return true;
+"""+activity[volume_end:]
     activityfile.write_text(activity,encoding="utf-8")
     for source_name in ("StudioProcessExitReport.java", "StudioNativeTombstone.java"):
         activityfile.with_name(source_name).write_text(

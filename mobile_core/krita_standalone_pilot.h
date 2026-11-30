@@ -143,6 +143,10 @@ public:
         auto *lightingSphereAction=makeAction("Floating lighting sphere");
         auto *eyedropperAction=makeAction("One-shot eyedropper");
         workspace->bindEyedropper(eyedropperAction);
+        eyedropperAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+P")));
+        auto *eyedropperSourceAction=makeAction("Toggle eyedropper source (visible colors / active layer)");
+        eyedropperSourceAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+Shift+P")));
+        QObject::connect(eyedropperSourceAction,&QAction::triggered,workspace,[workspace]() {workspace->toggleEyedropperSource();});
         auto *referenceAction=makeAction("Reference images");
         workspace->bindReferenceShortcut(referenceAction);
         QObject::connect(referenceAction,&QAction::triggered,workspace,[nativeBridge]() {
@@ -497,7 +501,7 @@ public:
         const QList<QPair<const char*,QAction*>> studioCommands{
             {"paint",brushesAction},{"erase",eraserAction},{"blend",blendBrushAction},
             {"tool-settings",optionsAction},{"color",colorAction},{"layers",layersAction},
-            {"eyedropper",eyedropperAction},{"reference-images",referenceAction},
+            {"eyedropper",eyedropperAction},{"eyedropper-source",eyedropperSourceAction},{"reference-images",referenceAction},
             {"selection",selectionAction},{"transform",transformAction},{"liquify",liquifyAction},
             {"tools",toolsAction},{"undo",undoAction},{"redo",redoAction},{"save",saveAction},
             {"new",newAction},{"open",openAction},

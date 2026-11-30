@@ -329,7 +329,7 @@ public:
         if(auto *provider=resources()) {
             connect(provider,&KisCanvasResourceProvider::sigPaintOpPresetChanged,
                     this,[this](KisPaintOpPresetSP preset) {
-                if(!preset || m_internalChange || !isVisible())return;
+                if(!preset || preset->settings()->getBool(QStringLiteral("MobileStudio/temporaryVolumeBrush")) || m_internalChange || !isVisible())return;
                 QTimer::singleShot(0,this,[this,preset]() {
                     if(!isVisible() || !resources() || resources()->currentPreset()!=preset)return;
                     if(isActiveMode(m_slot))rememberPreset(m_slot,preset);
@@ -391,6 +391,22 @@ public:
                provider->currentPreset()->paintOp().id()==QStringLiteral("duplicate");
     }
 
+    bool activateTemporaryBlur()
+    {
+        auto *source=model();
+        for(int row=0;row<source->rowCount();++row) {
+            auto preset=source->resourceForIndex(source->index(row,0)).dynamicCast<KisPaintOpPreset>();
+            if(!preset || !preset->valid() || !blurFilter(preset->settings()))continue;
+            // A private clone prevents temporary size changes from altering
+            // the saved filter brush or the remembered Blend slot.
+            auto temporary=preset->clone().dynamicCast<KisPaintOpPreset>();
+            temporary->settings()->setProperty(QStringLiteral("MobileStudio/temporaryVolumeBrush"),true);
+            m_engine.freehandBrush();
+            if(!setNativePreset(temporary))return false;
+            setEraser(false);refresh();return true;
+        }
+        return false;
+    }
     void activateMode(int slot) { switchMode(slot); }
     void browsePresets(int slot,QAction *action) {openPresetBrowser(slot,action);}
     void dismissPresetBrowser() {if(m_presetBrowser)m_presetBrowser->close();}

@@ -21,6 +21,7 @@
 #include <QMetaObject>
 #include <QPalette>
 #include <QSettings>
+#include "volume_bindings.h"
 #include <jni.h>
 #include "KisApplication.h"
 #include "KisApplicationArguments.h"
@@ -275,7 +276,7 @@ void MobileKritaAndroidRuntime::resetCanvasView()
 namespace {
 void dispatchMobileVolume(int code)
 {
-    if(code<=0 || code>6)return;
+    if(code!=MobileVolumeBindings::Release && (code<=0 || code>8))return;
     auto *app=QCoreApplication::instance();
     if(!app)return;
     // Android's Java callback is on the Activity UI thread. The real
@@ -315,14 +316,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_org_krita_android_JNIWrappers_volumeKeyAction(
     JNIEnv*,jclass,jboolean up,jboolean longPress)
 {
-    const QSettings settings;
-    const QString key=up
-        ? (longPress?QStringLiteral("TabletUi/volumeUpLong"):
-                     QStringLiteral("TabletUi/volumeUpShort"))
-        : (longPress?QStringLiteral("TabletUi/volumeDownLong"):
-                     QStringLiteral("TabletUi/volumeDownShort"));
-    const int fallback=up?2:1;
-    return qBound(0,settings.value(key,fallback).toInt(),6);
+    return MobileVolumeBindings::action(QSettings(),up,longPress);
 }
 
 extern "C" JNIEXPORT jint JNICALL

@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## November 30 — immersive resume, held volume tools and picker keys
+
+- Android re-applies immersive bars on resume/focus and once after Qt settles (250 ms), without relying on the stale inFullScreen cache. The Studio fullscreen entry point always schedules the fullscreen policy; pause removes pending work. Edge-to-edge/camera handling and transient system-bar swipes remain supported.
+- Volume tap defaults remain Down=Undo, Up=Redo. Hold defaults are Down=temporary eraser, Up=temporary native filter Blur. Holds activate at the configured threshold (default 200 ms), release restores the original preset, tool, eraser mode, size, opacity and flow. Focus/pause/cancel releases held tools; document/canvas identity checks prevent restoring another document's state. Blur uses a private clone of a bundled filter brush without changing saved presets or remembered Blend choices. Existing explicit custom bindings remain respected. Temporary actions are offered only for hold bindings.
+- One-shot eyedropper has a dedicated default Ctrl+Alt+P shortcut; Ctrl+Alt+Shift+P toggles visible-colors/active-layer sampling. Both appear in Keyboard shortcuts and remain editable. The volume Pick color once action now targets the actual Studio eyedropper rather than a desktop-only action.
+- Production Java volume state-machine regression, native Qt binding defaults/customization check and nine Python tests pass. Android compilation pending; phone resume/hold behavior remains unverified. No APK upload requested.
+
 ## November 28 — brush-size feedback and gentle global pen response
 
 - The floating Size slider shows a temporary centered diameter ring and pixel value, transformed using the active canvas zoom/rotation. It disappears after 700 ms without adjustment, accepts no pointer input, and is cleared when changing workspace modes. Programmatic slider refreshes do not show it.
