@@ -61,18 +61,18 @@ protected:
             hues.setColorAt(hue/360.0,QColor::fromHsv(hue,255,255));
         hues.setColorAt(1.0,Qt::red);
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(QColor(18,19,22,215),20*scale()));
+        p.setPen(QPen(QColor(18,19,22,215),12*scale()));
         p.drawEllipse(center,radius,radius);
-        p.setPen(QPen(QBrush(hues),17*scale()));
+        p.setPen(QPen(QBrush(hues),10*scale()));
         p.drawEllipse(center,radius,radius);
         const qreal angle=qDegreesToRadians(qreal(m_hue));
         const QPointF ring(center.x()+radius*qCos(angle),
                            center.y()-radius*qSin(angle));
         p.setPen(QPen(Qt::white,2*scale()));
         p.setBrush(Qt::NoBrush);
-        p.drawEllipse(ring,9*scale(),9*scale());
+        p.drawEllipse(ring,4.5*scale(),4.5*scale());
         p.setPen(QPen(Qt::black,scale()));
-        p.drawEllipse(ring,11*scale(),11*scale());
+        p.drawEllipse(ring,5.5*scale(),5.5*scale());
 
         const QRectF square=squareRect();
         if(square.isEmpty())return;
@@ -104,7 +104,7 @@ protected:
         const qreal dist=qSqrt(delta.x()*delta.x()+delta.y()*delta.y());
         const qreal radius=wheelRadius();
         if(squareRect().contains(event->pos()))m_dragMode=SV;
-        else if(radius>0 && dist>=radius-qMax(8.0,17*scale()) && dist<=radius+qMax(6.0,12*scale()))m_dragMode=Hue;
+        else if(radius>0 && dist>=radius-qMax(8.0,10*scale()) && dist<=radius+qMax(6.0,12*scale()))m_dragMode=Hue;
         else {event->ignore();return;}
         setCursor(Qt::CrossCursor);
         applyPosition(event->pos(),false);
@@ -128,10 +128,10 @@ private:
     enum DragMode {None,Hue,SV};
     QPointF wheelCenter() const {return QRectF(rect()).center();}
     qreal scale() const {return qMin(width(),height())/170.0;}
-    qreal wheelRadius() const {return qMin(width(),height())/2.0-m_rimInset*scale();}
+    qreal wheelRadius() const {return qMin(width(),height())/2.0-(m_rimInset-4)*scale();}
     QRectF squareRect() const
     {
-        const qreal size=qMax(0.0,(wheelRadius()-14.0*scale())*qSqrt(2.0));
+        const qreal size=qMax(0.0,(wheelRadius()-8.0*scale())*qSqrt(2.0));
         const QPointF center=wheelCenter();
         return QRectF(center.x()-size/2,center.y()-size/2,size,size);
     }

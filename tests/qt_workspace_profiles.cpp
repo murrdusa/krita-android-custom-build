@@ -114,6 +114,11 @@ int main(int argc,char **argv)
         commands.insert(key,new QAction(icon,key,&window));
         defaults.append(key);
     }
+    for(const QSize size:{QSize(320,700),QSize(800,360),QSize(750,780)}) {
+        QSettings local;const auto id=QString::number(size.width())+QStringLiteral("x")+QString::number(size.height());
+        applyPreset(local,id,size,twoToolbarPreset());
+        local.setValue(group(id)+QStringLiteral("singleLeftToolbarV1"),true);
+    }
     auto *layout=MobileNativeCommandLayout::install(&window,&home,icon,commands,defaults,{});
     if(!layout)return 6;
     window.show();

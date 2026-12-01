@@ -15,9 +15,9 @@ int main(int argc,char **argv){
     for(int side:{85,170,340}) {
         MobileHueWheel wheel;wheel.setMinimumSize(0,0);wheel.resize(side,side);wheel.setAttribute(Qt::WA_TranslucentBackground);wheel.show();QTest::qWait(10);
         const QImage image=wheel.grab().toImage();int thickness=0;for(int y=0;y<side/5;++y)if(image.pixelColor(side/2,y).alpha()>10)++thickness;
-        const qreal current=thickness/qreal(side);check(current>.08&&current<.16,"hue ring has wrong relative thickness");if(ratio)check(qAbs(current-ratio)<.025,"hue ring does not scale with wheel");ratio=current;
+        const qreal current=thickness/qreal(side);check(current>.035&&current<.10,"hue ring has wrong relative thickness");if(ratio)check(qAbs(current-ratio)<.025,"hue ring does not scale with wheel");ratio=current;
         QColor chosen;wheel.onChosen=[&](QColor value,bool){chosen=value;};
-        const QPoint point(side/2,qRound(side*15/170.0));mouse(&wheel,QEvent::MouseButtonPress,point);mouse(&wheel,QEvent::MouseButtonRelease,point);
+        const QPoint point(side/2,qRound(side*10/170.0));mouse(&wheel,QEvent::MouseButtonPress,point);mouse(&wheel,QEvent::MouseButtonRelease,point);
         check(chosen.isValid()&&qAbs(chosen.hsvHue()-90)<3,"scaled hue ring hit testing missed its visible ring");
     }
     {
@@ -44,6 +44,11 @@ int main(int argc,char **argv){
     for(const auto &bar:factory)for(const QString &id:bar.toMap().value("commands").toStringList())if(!commands.contains(id)){auto *action=new QAction(icon,id,&window);commands.insert(id,action);defaults.append(id);}
     auto *layout=MobileNativeCommandLayout::install(&window,&home,icon,commands,defaults,{});check(layout,"layout installation");window.show();QTest::qWait(80);
     auto *bar=drawing(layout);check(bar,"drawing toolbar missing");
+    const auto active=MobileWorkspaceProfiles::closest(QSettings(),canvas->size());
+    const auto prefix=MobileWorkspaceProfiles::group(active);
+    check(QSettings().value(prefix+"toolbars").toList().size()==1,"default is not one toolbar");
+    check(!QSettings().value(prefix+"showSizeSlider",true).toBool()&&!QSettings().value(prefix+"showOpacitySlider",true).toBool(),"floating sliders still enabled by default");
+    check(layout->buttonForCommand("layers")&&layout->buttonForCommand("selection")&&bar->findChild<QToolButton*>("_mobileNativeMoreButton"),"merged toolbar lost navigation or drawing controls");
     auto *size=bar->findChild<MobileInlineBrushSlider*>("_mobileInlineSize");auto *opacity=bar->findChild<MobileInlineBrushSlider*>("_mobileInlineOpacity");
     check(size&&opacity&&size->isVisible()&&opacity->isVisible(),"default drawing toolbar lacks inline sliders");
     check(bar->geometry().bottom()==canvas->height()-3,"drawing toolbar did not extend to screen edge");
@@ -55,7 +60,7 @@ int main(int argc,char **argv){
     layout->setInlineEnabled(true);QTest::qWait(60);check(bar->height()==full&&size->isVisible(),"enabling expansion failed");
     int adjusted=0;layout->onInlineParameter=[&](QString role,qreal value,bool){if(role=="opacity"&&value>=0&&value<=1)++adjusted;};mouse(opacity,QEvent::MouseButtonPress,{opacity->width()/2,opacity->height()/2});mouse(opacity,QEvent::MouseButtonRelease,{opacity->width()/2,opacity->height()/2});check(adjusted==2,"inline slider did not reach native bridge callback");
     window.resize(1000,650);QTest::qWait(320);
-    const QString profile=MobileWorkspaceProfiles::closest(QSettings(),canvas->size());const QString key=MobileWorkspaceProfiles::group(profile)+"toolbars";auto bars=QSettings().value(key).toList();check(bars.size()>1,"landscape layout missing");auto changed=bars[1].toMap();changed.insert("edge",0);changed.remove("placement");bars[1]=changed;QSettings().setValue(key,bars);layout->reloadSettings();QTest::qWait(70);
+    const QString profile=MobileWorkspaceProfiles::closest(QSettings(),canvas->size());const QString key=MobileWorkspaceProfiles::group(profile)+"toolbars";auto bars=QSettings().value(key).toList();check(bars.size()==1,"default toolbar was not merged");auto changed=bars[0].toMap();changed.insert("edge",0);changed.remove("placement");bars[0]=changed;QSettings().setValue(key,bars);layout->reloadSettings();QTest::qWait(70);
     bar=drawing(layout);size=bar->findChild<MobileInlineBrushSlider*>("_mobileInlineSize");opacity=bar->findChild<MobileInlineBrushSlider*>("_mobileInlineOpacity");
     check(bar->width()>bar->height()&&size->isVisible()&&size->width()>size->height(),"rotated inline controls are not aligned with toolbar");
     check(qAbs(size->width()-opacity->width())<=1&&bar->geometry().right()==canvas->width()-3,"horizontal expansion or 50/50 split failed");

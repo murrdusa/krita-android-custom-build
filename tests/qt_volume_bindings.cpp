@@ -7,7 +7,7 @@ int main(int argc,char **argv) {
     if(!files.isValid())qFatal("temporary test directory");
     QSettings settings(files.filePath("bindings.ini"),QSettings::IniFormat);
     using namespace MobileVolumeBindings;
-    if(action(settings,false,false)!=1 || action(settings,true,false)!=2 || action(settings,true,true)!=9 || action(settings,false,true)!=8)qFatal("volume defaults mismatch");
+    if(action(settings,false,false)!=1 || action(settings,true,false)!=2 || action(settings,true,true)!=9 || action(settings,false,true)!=10)qFatal("volume defaults mismatch");
     settings.setValue("TabletUi/volumeUpLong",4);
     if(action(settings,true,true)!=4)qFatal("custom volume binding discarded");
     settings.setValue("TabletUi/volumeDownShort",0);
@@ -20,5 +20,7 @@ int main(int argc,char **argv) {
     if(action(settings,true,true)!=7)qFatal("migration repeated over a custom blur binding");
     settings.clear();settings.setValue("TabletUi/volumeUpLong",4);settings.setValue("TabletUi/volumeLongMs",350);installDefaults(settings);
     if(action(settings,true,true)!=4 || settings.value("TabletUi/volumeLongMs").toInt()!=350)qFatal("custom binding/delay discarded");
+    settings.setValue("TabletUi/volumeDownLong",8);installDefaults(settings);
+    if(action(settings,false,true)!=8)qFatal("explicit current brush eraser discarded");
     qInfo("PASS: volume defaults and custom overrides");
 }

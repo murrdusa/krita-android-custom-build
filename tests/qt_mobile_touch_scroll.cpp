@@ -123,6 +123,8 @@ static void checkView(QListView &view,int &clicks)
     }
     pen(viewport,QEvent::TabletRelease,swipeStart-QPoint(0,100));
     verify(clicks==before+3,"pen swipe activated a brush");
+    const int released=view.verticalScrollBar()->value();QTest::qWait(80);
+    verify(view.verticalScrollBar()->value()>released,"pen momentum stopped on release");
     reset();
     int holds=0;
     MobileTouchScroll::configureList(&view,[&](const QModelIndex &index) {

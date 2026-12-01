@@ -23,6 +23,7 @@
 #include <QLineEdit>
 #include <QScroller>
 #include "touch_scroll.h"
+#include "flick_motion.h"
 #include "touch_action_picker.h"
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -607,6 +608,7 @@ public:
 protected:
     void hideEvent(QHideEvent *event) override
     {
+        if(railViewport())QScroller::scroller(railViewport())->stop();
         if(m_addLayerMenu && m_addLayerMenu->isVisible())m_addLayerMenu->close();
         // The gallery may hide this panel while its Krita document is
         // closed. Unlike a visible panel, it receives no refresh, so
@@ -2014,6 +2016,14 @@ private:
         beginCompactClipRebuild(oldParent,source,onFlattened,destination);
     }
 
+    void beginRailMotion(const QPoint &point) {
+        auto *scroller=QScroller::scroller(railViewport());m_railStopTap=scroller->state()==QScroller::Scrolling;scroller->stop();
+        m_railClock.start();m_railMotion.begin(along(point),0);
+    }
+    void releaseRailMotion() {
+        auto *bar=railScrollBar();const int target=m_railMotion.target(bar->value(),bar->minimum(),bar->maximum(),m_railClock.elapsed());
+        if(target!=bar->value())QScroller::scroller(railViewport())->scrollTo(m_horizontalRail?QPointF(target,0):QPointF(0,target),350);
+    }
     int along(const QPoint &point) const {return m_horizontalRail?point.x():point.y();}
     int verticalTileSize(int width) const {return m_compactRail?qBound(54,width-9,111):73;}
     static int horizontalTileSize(int height) {
@@ -2155,7 +2165,8 @@ private:
         m_mouseNode=node;
         m_mouseTile=tile;
         m_mouseStart=start;
-        m_mouseLast=start;
+        m_mouseLast=start;beginRailMotion(start);
+        m_mouseScrolling=false;
         m_mouseDown=true;
         m_mouseHeld=false;
         m_mouseMoved=false;
@@ -2163,7 +2174,7 @@ private:
         if(qApp)qApp->installEventFilter(this);
         const auto press=++m_mouseHoldGeneration;
         QTimer::singleShot(node->inherits("KisMask")?260:450,this,[this,node,press]() {
-            if(press!=m_mouseHoldGeneration || !m_mouseDown || m_mouseNode!=node ||
+            if(press!=m_mouseHoldGeneration || !m_mouseDown || m_mouseMoved || m_railStopTap || m_mouseNode!=node ||
                !m_touches.isEmpty())return;
             m_mouseHeld=true;
             m_edgeScrollTimer->start();
@@ -2174,6 +2185,11 @@ private:
     void updateMouseLayer(const QPoint &point)
     {
         if(!m_mouseDown || !m_mouseNode)return;
+        if(!m_mouseHeld && (point-m_mouseStart).manhattanLength()>12) {
+            ++m_mouseHoldGeneration;m_mouseMoved=true;m_mouseScrolling=true;
+            auto *bar=railScrollBar();bar->setValue(bar->value()+along(m_mouseLast)-along(point));
+            m_railMotion.move(along(point),m_railClock.elapsed());suppressSyntheticClick(m_mouseNode);
+        }
         m_mouseLast=point;
         if(m_mouseHeld &&
            (point-m_mouseStart).manhattanLength()>18) {
@@ -2189,6 +2205,9 @@ private:
         const QPoint point=m_mouseLast;
         const bool moved=m_mouseHeld && m_mouseMoved;
         const bool wasHeld=m_mouseHeld;
+        const bool scrolling=m_mouseScrolling;
+        if(scrolling || m_railStopTap)suppressSyntheticClick(source);
+        m_mouseScrolling=false;
         m_mouseNode.clear();
         m_mouseTile.clear();
         m_mouseDown=false;
@@ -2203,7 +2222,7 @@ private:
                 moveCompactLayerAt(source,point);
             });
             else openHeldLayer(source);
-        }
+        } else if(scrolling)releaseRailMotion();
     }
 
     void showLayerDropPreview(KisNodeSP source,const QPoint &global)
@@ -2370,7 +2389,7 @@ private:
                 item.last=pos;
                 if(m_touches.isEmpty()) {
                     m_touchPrimary=item.node;
-                    m_touchLast=pos;
+                    m_touchLast=pos;beginRailMotion(pos);
                     // Qt may route touch on a small eye/lock/alpha button
                     // to its touch-enabled viewport. Preserve that
                     // button's action rather than selecting the layer.
@@ -2384,7 +2403,7 @@ private:
                     m_touchScrolling=false;
                     m_touchPinching=false;
                     m_touchPinchReady=false;
-                    if(!m_touchControl)
+                    if(!m_touchControl && !m_railStopTap)
                         m_touchHoldTimer->start(item.node && item.node->inherits("KisMask")?260:450);
                 }
                 m_touches.insert(id,item);
@@ -2418,6 +2437,7 @@ private:
                 m_touchHoldTimer->stop();
                 auto *bar=railScrollBar();
                 bar->setValue(bar->value()+along(m_touchLast)-along(point.last));
+                m_railMotion.move(along(point.last),m_railClock.elapsed());
             } else if(m_touchHeld && travel>18) {
                 m_touchMoved=true;
                 showLayerDropPreview(m_touchPrimary,point.last);
@@ -2451,14 +2471,14 @@ private:
             m_touchScrolling=false;
             if(source)suppressSyntheticClick(source);
             if(group)groupPinchedTiles(a,b);
-            else if(!pinching && !scrolling && control) {
+            else if(!pinching && !scrolling && !m_railStopTap && control) {
                 control->click();
-            } else if(!pinching && !scrolling && source) {
+            } else if(!pinching && !scrolling && !m_railStopTap && source) {
                 if(moved)moveCompactLayerAt(source,last);
                 else if(!held) {
                     if(auto *item=itemForNode(source))tapLayer(source,item);
                 } else openHeldLayer(source);
-            }
+            } else if(scrolling)releaseRailMotion();
         }
         event->accept();
         return true;
@@ -2563,8 +2583,9 @@ private:
            type==QEvent::MouseButtonRelease &&
            m_mouseDown && !m_mouseHeld) {
             const KisNodeSP pressed=m_mouseNode;
+            const bool tapped=!m_mouseMoved && !m_railStopTap;
             finishMouseLayer();
-            if(auto *item=itemForNode(pressed))
+            if(tapped)if(auto *item=itemForNode(pressed))
                 tapLayer(pressed,item);
             return true;
         }
@@ -2579,7 +2600,7 @@ private:
                 // pen tap ourselves; suppress any later mouse duplicate.
                 const KisNodeSP pressed=m_mouseNode;
                 const bool tapped=m_mouseDown && !m_mouseHeld &&
-                                  !m_mouseMoved;
+                                  !m_mouseMoved && !m_railStopTap;
                 // If Qt synthesized a button press before delivering
                 // TabletPress, its matching mouse release was consumed
                 // above. Clear the thumbnail's visual down state.
@@ -3458,7 +3479,8 @@ private:
     QPoint m_mouseStart,m_mouseLast;
     quint64 m_mouseHoldGeneration=0;
     bool m_mouseDown=false,m_mouseHeld=false,m_mouseMoved=false;
-    bool m_mousePreviouslySelected=false,m_penTracking=false;
+    bool m_mousePreviouslySelected=false,m_penTracking=false,m_mouseScrolling=false,m_railStopTap=false;
+    QElapsedTimer m_railClock;MobileFlickMotion::Tracker m_railMotion;
     KisNodeSP m_suppressedClickNode;
     qint64 m_suppressedClickUntil=0;
     QString m_signature;

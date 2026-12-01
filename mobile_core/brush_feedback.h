@@ -30,6 +30,7 @@ public:
         hide();
     }
     void preview(qreal pixels,const QTransform &imageToWidget) {
+        m_opacityOnly=false;
         m_pixels=pixels;
         const QRectF imageCircle(-pixels/2,-pixels/2,pixels,pixels);
         QPainterPath circle;circle.addEllipse(imageCircle);
@@ -40,10 +41,21 @@ public:
         setGeometry(parentWidget()->rect());
         show();raise();update();m_hide.start(700);
     }
+    void previewOpacity(qreal opacity) {
+        m_opacityOnly=true;m_opacity=qBound(qreal(0),opacity,qreal(1));
+        setGeometry(parentWidget()->rect());show();raise();update();m_hide.start(700);
+    }
 protected:
     void paintEvent(QPaintEvent *) override {
         QPainter painter(this);painter.setRenderHint(QPainter::Antialiasing);
         painter.translate(rect().center());
+        if(m_opacityOnly) {
+            painter.setBrush(QColor(30,30,33,225));painter.setPen(QPen(QColor("#9299a5"),1));
+            painter.drawRoundedRect(QRectF(-78,-34,156,68),7,7);
+            painter.setPen(Qt::white);painter.drawText(QRectF(-76,-30,152,32),Qt::AlignCenter,tr("Opacity %1%").arg(qRound(m_opacity*100)));
+            painter.setPen(Qt::NoPen);painter.setBrush(QColor("#515966"));painter.drawRoundedRect(QRectF(-64,10,128,8),4,4);
+            painter.setBrush(QColor("#a9d7ee"));painter.drawRoundedRect(QRectF(-64,10,128*m_opacity,8),4,4);return;
+        }
         painter.setBrush(Qt::NoBrush);
         QPen pen(QColor(0,0,0,170),3);pen.setCosmetic(true);
         painter.setPen(pen);painter.drawPath(m_outline);
@@ -59,7 +71,8 @@ protected:
         painter.setPen(Qt::white);painter.drawText(caption,Qt::AlignCenter,label);
     }
 private:
-    qreal m_pixels=1;
+    qreal m_pixels=1,m_opacity=1;
+    bool m_opacityOnly=false;
     QPainterPath m_outline;
     QTimer m_hide;
 };

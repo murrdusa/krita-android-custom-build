@@ -79,7 +79,7 @@
 
 class KritaMobileBrushWorkspace final : public QFrame {
 public:
-    std::function<void(qreal)> onSizeAdjusted;
+    std::function<void(qreal)> onSizeAdjusted,onOpacityAdjusted;
     explicit KritaMobileBrushWorkspace(const MobileEngineBridge &engine,
                                        QWidget *parent,bool slidersOnly=false,
                                        bool toolSettings=false)
@@ -325,7 +325,7 @@ public:
         connect(m_opacity,QOverload<qreal>::of(&KisDoubleSliderSpinBox::valueChanged),
                 this,[this](qreal percent) {
             if(m_syncing)return;
-            if(auto *provider=resources())provider->setOpacity(percent/100.0);
+            if(auto *provider=resources()){provider->setOpacity(percent/100.0);if(onOpacityAdjusted)onOpacityAdjusted(percent/100.0);}
         });
         if(auto *provider=resources()) {
             connect(provider,&KisCanvasResourceProvider::sigPaintOpPresetChanged,
@@ -392,6 +392,16 @@ public:
                provider->currentPreset()->paintOp().id()==QStringLiteral("duplicate");
     }
 
+    bool activateTemporaryEraser()
+    {
+        auto preset=findPreset(1);
+        if(!preset || !capabilities(preset).eraser)preset=firstPresetFor(1);
+        if(!preset || !capabilities(preset).eraser)return false;
+        auto temporary=preset->clone().dynamicCast<KisPaintOpPreset>();
+        temporary->settings()->setProperty(QStringLiteral("MobileStudio/temporaryVolumeBrush"),true);
+        m_engine.freehandBrush();if(!setNativePreset(temporary))return false;
+        setEraser(true);refresh();return true;
+    }
     bool activateTemporaryBlur()
     {
         auto *source=model();
@@ -426,7 +436,7 @@ public:
         });
         QTimer::singleShot(250,m_catalogWarm,[this]() {m_catalogWarm->start();});
     }
-    void browsePresets(int slot,QAction *action) {openPresetBrowser(slot,action);}
+    void browsePresets(int slot,QAction *action,QWidget *opener=nullptr) {openPresetBrowser(slot,action,opener);}
     void dismissPresetBrowser() {if(m_presetBrowser)m_presetBrowser->close();}
 
     void setSliderVisibility(bool size,bool opacity)

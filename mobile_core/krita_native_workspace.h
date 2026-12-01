@@ -263,7 +263,8 @@ public:
         QTimer::singleShot(0,this,[this,slot,view,request]() {
             if(request!=m_brushRequest)return;
             if(m_brush && m_brush->isActiveMode(slot) && view && view==MobileViewIdentityGuard::uniqueActive(m_engine.openDocuments()))
-                m_brush->browsePresets(slot,m_brushModes.value(slot));
+                m_brush->browsePresets(slot,m_brushModes.value(slot),m_toolbarLayout?
+                    m_toolbarLayout->buttonForCommand(slot==0?QStringLiteral("paint"):slot==1?QStringLiteral("erase"):QStringLiteral("blend")):nullptr);
             syncBrushModes();
         });
     }
@@ -358,7 +359,7 @@ public:
         const QSettings settings;
         m_panelPlacements=settings.value(prefix+QStringLiteral("canvasPanelPlacements")).toMap();
         m_layersHorizontal=settings.value(prefix+QStringLiteral("layersHorizontal"),portrait).toBool();
-        const bool oldSliders=settings.value(prefix+QStringLiteral("showBrushSliders"),true).toBool();
+        const bool oldSliders=settings.value(prefix+QStringLiteral("showBrushSliders"),false).toBool();
         m_showSize=settings.value(prefix+QStringLiteral("showSizeSlider"),oldSliders).toBool();
         m_showOpacity=settings.value(prefix+QStringLiteral("showOpacitySlider"),oldSliders).toBool();
         for(int i=0;i<2;++i) {
@@ -600,10 +601,12 @@ public:
     void chooseTool(QWidget *opener=nullptr)
     {
         if(!m_host || !m_engine.hasDocument())return;
+        if(!opener && m_toolbarLayout)opener=m_toolbarLayout->buttonForCommand(QStringLiteral("tools"));
+        if(!opener && m_host)opener=m_host->nativeCanvas()->findChild<QWidget*>(QStringLiteral("_mobileNativeMoreButton"));
         QTimer::singleShot(0,this,[this,opener=QPointer<QWidget>(opener)]() {
             if(m_host) {
                 m_toolReturn.enterMenu(m_engine.activeTool());
-                MobileToolBrowser::toggle(m_engine,m_host,
+                MobileToolBrowser::toggle(m_engine,m_host->nativeCanvas(),
                     opener?opener.data():m_contextToolOpener.data(),m_toolsAction);
             }
         });
@@ -806,7 +809,7 @@ public:
                     auto *cancel=new QPushButton(QObject::tr("Cancel"),&picker);
                     pickerLayout->addWidget(cancel);
                     connect(cancel,&QPushButton::clicked,&picker,&QDialog::reject);
-                    if(picker.exec()==QDialog::Accepted && liveCombo &&
+                    if(MobileMenuPage::exec(picker,MobileMenuPage::nested(),QSize(320,420))==QDialog::Accepted && liveCombo &&
                        list->currentItem()) {
                         setChoice(list->currentItem()->data(Qt::UserRole));
                         if(liveCombo)*previous=liveCombo->currentIndex();
@@ -1066,10 +1069,11 @@ public:
                 combo->addItem(QObject::tr("Brush size +"),5);
                 combo->addItem(QObject::tr("Brush size -"),6);
                 combo->addItem(QObject::tr("Blur while held"),7);
-                combo->addItem(QObject::tr("Eraser while held"),8);
+                combo->addItem(QObject::tr("Current brush eraser while held"),8);
+                combo->addItem(QObject::tr("Eraser preset while held"),10);
                 combo->addItem(QObject::tr("Color picker while held"),9);
                 if(!QString::fromLatin1(key).endsWith(QStringLiteral("Long"))) {
-                    combo->removeItem(combo->findData(9));combo->removeItem(combo->findData(8));combo->removeItem(combo->findData(7));
+                    combo->removeItem(combo->findData(10));combo->removeItem(combo->findData(9));combo->removeItem(combo->findData(8));combo->removeItem(combo->findData(7));
                 }
                 const QString setting=QString::fromLatin1(key);
                 combo->setCurrentIndex(qMax(0,combo->findData(
@@ -1085,7 +1089,7 @@ public:
             addVolume(QObject::tr("Volume up / tap"),
                 "TabletUi/volumeUpShort",2);
             addVolume(QObject::tr("Volume down / hold"),
-                "TabletUi/volumeDownLong",8);
+                "TabletUi/volumeDownLong",10);
             addVolume(QObject::tr("Volume up / hold"),
                 "TabletUi/volumeUpLong",9);
             auto *holdMs=new QSpinBox(body);
@@ -1153,6 +1157,8 @@ public:
                 }
             }
             if(!selected) {endVolumeTool();return false;}
+        } else if(code==10) {
+            if(!ensureBrushControls() || !m_brush->activateTemporaryEraser()){endVolumeTool();return false;}
         } else if(code==7) {
             if(!ensureBrushControls() || !m_brush->activateTemporaryBlur()) {endVolumeTool();return false;}
             provider->setSize(m_volumeSize);
@@ -1175,7 +1181,7 @@ public:
     {
         if(code==MobileVolumeBindings::Release) {endVolumeTool();return true;}
         if(!m_engine.hasDocument() || QApplication::activeModalWidget() || MobileMenuPage::active().parentPage || m_canvasLayoutEditing)return false;
-        if(code==7 || code==8 || code==9)return beginVolumeTool(code);
+        if(code==7 || code==8 || code==9 || code==10)return beginVolumeTool(code);
         QAction *action=nullptr;
         switch(code) {
         case 1: action=m_volumeUndo;break;
@@ -1252,6 +1258,7 @@ public:
         }
         const qreal value=opacity?qBound(qreal(0),m_dragBaseline+pixels/200.0,qreal(1)):
             qBound(qreal(0.01),m_dragBaseline*qPow(2.0,pixels/120.0),m_dragMaximum);
+        if(opacity)showBrushOpacityPreview(value);
         if(phase==Phase::Commit) {
             if(opacity)provider->setOpacity(value);
             else provider->setSize(value);
@@ -1325,6 +1332,13 @@ public:
         if(m_toolbarLayout)if(auto *provider=m_engine.brushResources())
             m_toolbarLayout->syncInlineParameters(provider->size(),provider->opacity(),KisImageConfig(true).maxBrushSize());
     }
+    void showBrushOpacityPreview(qreal opacity)
+    {
+        auto *root=m_host?m_host->nativeCanvas():nullptr;
+        if(!root || m_canvasOnly || m_canvasLayoutEditing)return;
+        if(!m_sizePreview)m_sizePreview=new MobileBrushFeedback::SizePreview(root);
+        m_sizePreview->previewOpacity(opacity);
+    }
     void showBrushSizePreview(qreal size)
     {
         auto *manager=m_engine.manager();auto *canvas=manager?manager->canvasBase():nullptr;
@@ -1343,7 +1357,7 @@ public:
                 if(!alive || alive->m_canvasLayoutEditing || !alive->m_engine.hasDocument())return;
                 if(auto *provider=alive->m_engine.brushResources()) {
                     if(role==QStringLiteral("size")){provider->setSize(value);alive->showBrushSizePreview(value);}
-                    else provider->setOpacity(value);
+                    else {provider->setOpacity(value);alive->showBrushOpacityPreview(value);}
                     alive->syncInlineBrushParameters();
                 }
             };
@@ -1388,6 +1402,7 @@ public:
         const QString key=QStringLiteral("MobileStudio/namedSettingsPresets");
         const auto refresh=[list,key]() {
             list->clear();
+            auto *single=new QListWidgetItem(QObject::tr("Single left toolbar · inline sliders"),list);single->setData(Qt::UserRole,2);single->setSizeHint(QSize(0,44));
             auto *factory=new QListWidgetItem(QObject::tr("Two toolbars · no color history"),list);
             factory->setData(Qt::UserRole,true);
             factory->setSizeHint(QSize(0,44));
@@ -1428,14 +1443,15 @@ public:
         });
         connect(apply,&QPushButton::clicked,panel,[this,panel,list,key]() {
             if(!list->currentItem())return;
-            const bool factory=list->currentItem()->data(Qt::UserRole).toBool();
-            auto preset=factory?MobileWorkspaceProfiles::twoToolbarPreset():
+            const int factory=list->currentItem()->data(Qt::UserRole).toInt();
+            auto preset=factory?(factory==2?MobileWorkspaceProfiles::singleToolbarPreset():MobileWorkspaceProfiles::twoToolbarPreset()):
                 QSettings().value(key).toMap().value(list->currentItem()->text()).toMap();
             if(factory) {
                 auto preferences=MobileWorkspaceProfiles::capturePreset(QSettings(),m_workspaceId)
                     .value(QStringLiteral("preferences")).toMap();
                 preferences.insert(QStringLiteral("MobileStudio/toolbarColorHistory"),false);
                 preferences.insert(QStringLiteral("MobileStudio/colorWheelHistory"),false);
+                if(factory==2)preferences.insert(MobileNativeCommandLayout::inlinePreference(),true);
                 preset.insert(QStringLiteral("preferences"),preferences);
             }
             if(preset.isEmpty())return;
@@ -1779,6 +1795,7 @@ public:
             hidePanels();
             return;
         }
+        ensureBrushControls();
         syncColorPanels();
         syncSelectionDismissButton();
         syncCloneSourceButton();
@@ -1903,7 +1920,7 @@ private:
     {
         m_keepLayers=settings.value(QStringLiteral("MobileStudio/keepLayersOpen"),true).toBool();
         m_keepColor=settings.value(QStringLiteral("MobileStudio/keepColorOpen"),false).toBool();
-        const bool oldSliders=settings.value(QStringLiteral("MobileStudio/showBrushSliders"),true).toBool();
+        const bool oldSliders=settings.value(QStringLiteral("MobileStudio/showBrushSliders"),false).toBool();
         m_showSize=settings.value(QStringLiteral("MobileStudio/showSizeSlider"),oldSliders).toBool();
         m_showOpacity=settings.value(QStringLiteral("MobileStudio/showOpacitySlider"),oldSliders).toBool();
         m_fadePanels=settings.value(QStringLiteral("MobileStudio/fadePanels"),true).toBool();
@@ -2649,6 +2666,7 @@ private:
         if(!canvas)return false;
         m_brush=new KritaMobileBrushWorkspace(m_engine,canvas,true);
         m_brush->onSizeAdjusted=[this](qreal size) {showBrushSizePreview(size);};
+        m_brush->onOpacityAdjusted=[this](qreal opacity) {showBrushOpacityPreview(opacity);};
         m_brush->installEventFilter(this);
         m_brush->warmBrushCatalog();
         return true;
@@ -2669,6 +2687,7 @@ private:
             if(!m_opacityStrip) {
                 m_opacityStrip=new KritaMobileBrushWorkspace(m_engine,m_host->nativeCanvas(),true);
                 m_opacityStrip->setSliderVisibility(false,true);
+                m_opacityStrip->onOpacityAdjusted=[this](qreal opacity) {showBrushOpacityPreview(opacity);};
             }
             m_opacityStrip->show();
             m_opacityStrip->raise();
@@ -3021,7 +3040,7 @@ private:
     QPoint m_samplePoint;
     QString m_dragParameter;
     qreal m_dragBaseline=0,m_dragMaximum=1;
-    bool m_keepLayers=true,m_keepColor=true,m_showSize=true,m_showOpacity=true;
+    bool m_keepLayers=true,m_keepColor=true,m_showSize=false,m_showOpacity=false;
     bool m_canvasOnly=false,m_canvasLayoutEditing=false;
     bool m_overlayPlacementQueued=false,m_overlayPlacementInProgress=false;
     QVariantMap m_panelPlacements;

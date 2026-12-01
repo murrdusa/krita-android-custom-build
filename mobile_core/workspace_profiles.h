@@ -201,6 +201,17 @@ inline QVariantMap twoToolbarPreset()
     };
 }
 
+inline QVariantMap singleToolbarPreset()
+{
+    auto preset=twoToolbarPreset();auto layout=preset.value(QStringLiteral("layout")).toMap();
+    const auto bars=layout.value(QStringLiteral("toolbars")).toList();auto bar=bars.last().toMap();QStringList commands;
+    for(const auto &entry:bars)for(const auto &id:entry.toMap().value(QStringLiteral("commands")).toStringList())if(!commands.contains(id))commands.append(id);
+    bar.insert(QStringLiteral("commands"),commands);bar.insert(QStringLiteral("name"),QObject::tr("Drawing toolbar"));
+    bar.insert(QStringLiteral("edge"),2);bar.insert(QStringLiteral("settingsBeforeCommands"),true);
+    layout.insert(QStringLiteral("toolbars"),QVariantList{bar});layout.insert(QStringLiteral("showSizeSlider"),false);layout.insert(QStringLiteral("showOpacitySlider"),false);
+    preset.insert(QStringLiteral("layout"),layout);return preset;
+}
+
 inline void applyPreset(QSettings &settings,const QString &screen,const QSize &size,
                         const QVariantMap &preset)
 {
@@ -218,5 +229,7 @@ inline void applyPreset(QSettings &settings,const QString &screen,const QSize &s
     if(!layout.isEmpty())remember(settings,screen,size);
     for(auto it=layout.cbegin();it!=layout.cend();++it)
         if(it.key()!=QStringLiteral("size"))settings.setValue(prefix+it.key(),it.value());
+    // Applying an explicit preset is already a layout choice.
+    if(layout.contains(QStringLiteral("toolbars")))settings.setValue(prefix+QStringLiteral("singleLeftToolbarV1"),true);
 }
 }

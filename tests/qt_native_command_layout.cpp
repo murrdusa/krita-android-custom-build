@@ -70,6 +70,14 @@ int main(int argc,char **argv)
         {"brush",&brush},{"tool",&tool},{"undo",&undo},{"redo",&redo},
         {"save",&save},{"shortcut",&shortcut}
     };
+    QSettings fixture;
+    const QString fixtureId=QStringLiteral("horizontal-fixture");
+    MobileWorkspaceProfiles::remember(fixture,fixtureId,QSize(320,420));
+    const auto fixtureGroup=MobileWorkspaceProfiles::group(fixtureId);
+    QVariantMap fixtureBar{{"name","Main"},{"commands",saved},{"edge",0},{"target",40}};
+    fixture.setValue(fixtureGroup+QStringLiteral("toolbars"),QVariantList{fixtureBar});
+    fixture.setValue(fixtureGroup+QStringLiteral("primaryToolbarCommands"),saved);
+    fixture.setValue(fixtureGroup+QStringLiteral("singleLeftToolbarV1"),true);
     int triggered=0;
     QObject::connect(&brush,&QAction::triggered,&host,[&]() {++triggered;});
     verify(MobileNativeCommandLayout::install(
@@ -150,6 +158,8 @@ int main(int argc,char **argv)
     preferences.setObjectName(QStringLiteral("mobileSettingsGroup"));
     auto *presets=preferences.addAction(QStringLiteral("Settings presets…"));
     presets->setObjectName(QStringLiteral("mobileSettingsPresets"));
+    QSettings secondFixture;MobileWorkspaceProfiles::remember(secondFixture,"right-rail-fixture",QSize(420,600));
+    secondFixture.setValue(MobileWorkspaceProfiles::group("right-rail-fixture")+"singleLeftToolbarV1",true);
     auto *secondLayout=MobileNativeCommandLayout::install(
         &second,&home,icon,commands,defaults,{preferences.menuAction()},&canvasOnly,{},{},
         [&picked](const QColor &color) {picked=color;});

@@ -24,7 +24,7 @@ public class StudioVolumeInputTest {
         long getEventTime(){return time;}int getRepeatCount(){return repeats;}boolean isCanceled(){return canceled;}
     }
     static class JNIWrappers {
-        static boolean enabled=true;static int upHold=9,downHold=8;
+        static boolean enabled=true;static int upHold=9,downHold=10;
         static List<Integer> actions=new ArrayList<>();
         static boolean volumeMappingEnabled(){return enabled;}
         static int volumeLongPressMs(){return 175;}
@@ -43,10 +43,10 @@ public class StudioVolumeInputTest {
         t.down(up);Handler.advance(80);t.up(up);expect(2);
         t.down(up);Handler.advance(200);check(JNIWrappers.actions.equals(Arrays.asList(9)),"regular picker begins before release");
         Handler.advance(500);check(JNIWrappers.actions.size()==1,"temporary picker repeated");t.up(up);expect(9,-1);
-        t.down(down);Handler.advance(200);t.cancelStudioVolume();Handler.advance(1000);t.up(down);expect(8,-1);
+        t.down(down);Handler.advance(200);t.cancelStudioVolume();Handler.advance(1000);t.up(down);expect(10,-1);
         t.down(down);KeyEvent canceled=new KeyEvent();canceled.canceled=true;t.studioVolumeUp(down,canceled);expect();
         t.down(up);KeyEvent delayed=new KeyEvent();delayed.time+=200;t.studioVolumeUp(up,delayed);expect(9,-1);
-        t.down(up);Handler.advance(200);t.down(down);Handler.advance(200);t.up(up);t.up(down);expect(9,-1,8,-1);
+        t.down(up);Handler.advance(200);t.down(down);Handler.advance(200);t.up(up);t.up(down);expect(9,-1,10,-1);
         JNIWrappers.upHold=5;t.down(up);Handler.advance(400);t.up(up);expect(5,5,5);JNIWrappers.upHold=9;
         t.down(up);Handler.advance(200);JNIWrappers.enabled=false;t.up(up);expect(9,-1);
         check(!t.studioVolumeDown(up,new KeyEvent()),"disabled bindings must allow normal volume");

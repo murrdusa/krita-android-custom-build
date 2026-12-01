@@ -29,6 +29,8 @@
 #include <QTouchEvent>
 #include <QTabletEvent>
 #include "menu_style.h"
+#include "menu_content.h"
+#include "flick_motion.h"
 
 namespace MobileTouchScroll
 {
@@ -283,6 +285,7 @@ private:
         m_input=input;
         m_start=m_last=pos;
         m_pressedAt=m_clock.elapsed()+1;
+        m_motion.begin(m_view->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal)?pos.x():pos.y(),m_pressedAt);
         m_dragging=false;
         m_cancelled=false;
         m_stopTap=m_scroller->state()==QScroller::Scrolling;
@@ -300,9 +303,10 @@ private:
         QPoint pos=point;
         if(m_view->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal))pos.setY(m_start.y());
         else pos.setX(m_start.x());
-        if(m_held || (pos==m_last && (point-m_start).manhattanLength()<QApplication::startDragDistance()))return;
+        if(m_held || (pos==m_last && (m_dragging || (point-m_start).manhattanLength()<QApplication::startDragDistance())))return;
         m_last=pos;
         const qint64 now=m_clock.elapsed()+1;
+        m_motion.move(m_view->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal)?pos.x():pos.y(),now);
         if(!m_dragging) {
             if((point-m_start).manhattanLength()<QApplication::startDragDistance())return;
             m_dragging=true;
@@ -324,6 +328,13 @@ private:
         if(!alive)return false;
         if(m_dragging)
             m_scroller->handleInput(QScroller::InputRelease,pos,m_clock.elapsed()+1);
+        if(!alive)return false;
+        if(m_input==Pen && m_dragging && !m_cancelled && m_scroller->state()!=QScroller::Scrolling) {
+            const bool horizontal=m_view->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal);
+            auto *bar=horizontal?m_view->horizontalScrollBar():m_view->verticalScrollBar();
+            const int target=m_motion.target(bar->value(),bar->minimum(),bar->maximum(),m_clock.elapsed()+1);
+            if(target!=bar->value())m_scroller->scrollTo(horizontal?QPointF(target,m_view->verticalScrollBar()->value()):QPointF(m_view->horizontalScrollBar()->value(),target),350);
+        }
         if(!alive)return false;
         m_input=None;
         return !m_dragging && !m_cancelled && !m_stopTap && !m_held;
@@ -459,6 +470,9 @@ private:
             begin(Mouse,pos);
             return !alive || m_stopTap;
         }
+        if(m_input==Pen && type==QEvent::MouseMove && (event->buttons()&Qt::LeftButton)) {
+            const QPointer<ItemViewPointer> alive(this);move(pos);if(!alive)return true;
+        }
         if(m_ignoreMouse || m_input==Touch || m_input==Pen) {
             if(type==QEvent::MouseButtonRelease)m_ignoreMouse=false;
             return true;
@@ -477,6 +491,7 @@ private:
     QWidget *m_viewport;
     QScroller *m_scroller;
     QEvent *m_replay=nullptr;
+    MobileFlickMotion::Tracker m_motion;
     QElapsedTimer m_clock;
     Input m_input=None;
     QPoint m_start,m_last,m_lastTouchPos,m_lastTouchStart;
@@ -538,6 +553,8 @@ inline void restrictAxis(QAbstractScrollArea *area,Qt::Orientation axis)
 
 inline void styleMenuDialog(QDialog &dialog,const QSize &preferred)
 {
+    const QPointer<QDialog> live=&dialog;
+    QTimer::singleShot(0,&dialog,[live]() {if(live)MobileMenuContent::fit(live);});
     dialog.setWindowFlag(Qt::FramelessWindowHint,true);
     dialog.setStyleSheet(MobileMenuStyle::dialog());
     if(auto *parent=dialog.parentWidget()) {

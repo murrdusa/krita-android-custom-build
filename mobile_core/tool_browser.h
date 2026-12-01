@@ -230,6 +230,7 @@ public:
         panel->setObjectName(QStringLiteral("mobileToolBrowser"));
         panel->setOpener(opener,action);
         panel->setAccessibleName(i18n("Tools"));
+        panel->anchorTo(opener,QSize(320,540),true);
         panel->setStyleSheet(MobileMenuStyle::panel()+QStringLiteral(
             "QWidget#toolTiles{background:#25262b;border:0;}"
             "QToolButton{padding:0;}"

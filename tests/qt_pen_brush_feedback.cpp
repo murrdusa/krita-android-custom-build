@@ -43,5 +43,10 @@ int main(int argc,char **argv) {
     require(image.pixelColor(center+20,center).red()>30 && image.pixelColor(center-20,center).red()>30,"size preview must use zoom and remain centered after rotation/pan");
     require(image.pixelColor(center+10,center)==QColor(Qt::black),"preview should not fill canvas");
     QTest::qWait(750);require(!preview.isVisible(),"size preview did not automatically disappear");
+    preview.previewOpacity(.35);QTest::qWait(25);
+    require(preview.isVisible(),"opacity preview missing");
+    const auto opacityImage=canvas.grab().toImage();
+    require(opacityImage.pixelColor(center-55,center+13)!=opacityImage.pixelColor(center+55,center+13),"center opacity track does not show response");
+    QTest::qWait(750);require(!preview.isVisible(),"opacity feedback did not fade");
     qInfo("PASS: global pen maximum, persistent settings, faint eraser outline and centered zoom-correct non-interactive size feedback");
 }

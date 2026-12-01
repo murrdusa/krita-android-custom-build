@@ -2,6 +2,14 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 1 — menu labels, pen scrolling and single left toolbar
+
+- Shared menu forms preserve readable labels above their controls instead of assigning labels Ignored width. Settings pages, transient panels and styled dialogs share the rule; narrow scrolling stays vertical. More gesture choices use nested anchored pages. Tools and Brush/Erase/Blend browsers now receive their actual toolbar opener and native canvas parent.
+- Pen swipes scroll layers before the hold threshold; holds still reorder. Layer rails and brush/menu lists retain bounded release momentum, suppress tap activation during swipes and stop on the next press. Duplicate Android move/release positions no longer erase velocity. Layer touch/pinch remains in its specialized handler.
+- Default layout is one compact left toolbar containing navigation and drawing commands, with surplus space split into inline Size/Opacity. Existing profiles merge once; floating Size/Opacity defaults switch off. Both single and two-toolbar presets remain available; applying an explicit preset bypasses the automatic merge. Pinch zoom/rotate is explicit by default unless a custom gesture exists. Opacity adjustments display a centered, noninteractive percentage/track that disappears automatically.
+- Floating wheel has a thinner proportional hue ring and larger SV square. Volume Down hold defaults to a private native eraser-preset clone until release, restoring the prior tool/preset/brush parameters; Current brush eraser remains a separate binding. Up hold stays regular Color Sampler; hold delay remains 175 ms. Catalog warmup also runs when floating strips are disabled.
+- Local Qt/AddressSanitizer checks cover menu forms at 260/320/420/600 px, actual extracted layer swipe/hold methods, list pen momentum, centered opacity, scaled wheel, toolbar/profile/preset behavior, Main/Tools navigation and menu lifetime/input focus. Java volume and nine Python regressions pass. Final exact-source Android build pending. Phone behavior remains unverified; no APK upload requested.
+
 ## November 30 — expanded inline toolbar, scaled wheel and cold fullscreen
 
 - Volume hold defaults are now 175 ms; a one-time migration upgrades the previous 100/200 ms defaults while retaining other custom delays. Up remains regular Color Sampler while held, Down temporary Eraser.

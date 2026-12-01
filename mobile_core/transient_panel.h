@@ -13,6 +13,7 @@
 #include <QWindow>
 #include <functional>
 #include "menu_style.h"
+#include "menu_content.h"
 
 class MobileTransientPanel final : public QFrame
 {
@@ -70,6 +71,7 @@ public:
 
     void present()
     {
+        MobileMenuContent::fit(this);
         const QPointer<MobileTransientPanel> panel(this);
         position();
         if(!panel)return;

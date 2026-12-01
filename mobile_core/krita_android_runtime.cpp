@@ -276,7 +276,7 @@ void MobileKritaAndroidRuntime::resetCanvasView()
 namespace {
 void dispatchMobileVolume(int code)
 {
-    if(code!=MobileVolumeBindings::Release && (code<=0 || code>9))return;
+    if(code!=MobileVolumeBindings::Release && (code<=0 || code>10))return;
     auto *app=QCoreApplication::instance();
     if(!app)return;
     // Android's Java callback is on the Activity UI thread. The real

@@ -200,7 +200,8 @@ public:
     std::function<void(const QString&,qreal,bool)> onInlineParameter;
     void syncInlineParameters(qreal size,qreal opacity,qreal maximum) {
         m_inlineSize=size;m_inlineOpacity=opacity;m_inlineMaximum=maximum;
-        for(auto *frame:m_extra) {
+        QVector<QFrame*> frames=m_extra;frames.prepend(m_toolbar);
+        for(auto *frame:frames) {
             if(auto *slider=frame->findChild<MobileInlineBrushSlider*>(QStringLiteral("_mobileInlineSize"))) {
                 slider->setRange(.01,maximum);slider->setValue(size);
             }
@@ -423,7 +424,7 @@ private:
         QSettings settings;
         if(!settings.contains(settingsKey()) && !settings.contains(
             MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("primaryToolbarCommands"))) {
-            const auto factory=MobileWorkspaceProfiles::twoToolbarPreset().value(QStringLiteral("layout")).toMap();
+            const auto factory=MobileWorkspaceProfiles::singleToolbarPreset().value(QStringLiteral("layout")).toMap();
             for(auto it=factory.cbegin();it!=factory.cend();++it)
                 settings.setValue(MobileWorkspaceProfiles::group(m_profile)+it.key(),it.value());
             MobileWorkspaceProfiles::remember(settings,m_profile,m_profileSize);
@@ -502,6 +503,16 @@ private:
             }
             if(m_bars.first().opacity==0)m_bars.first().opacity=66;
             saveBars();settings.setValue(compactMigration,true);
+        }
+        const QString mergedKey=MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("singleLeftToolbarV1");
+        if(!settings.value(mergedKey,false).toBool()) {
+            Bar merged=m_bars.first();for(const auto &bar:m_bars)if(bar.ids.size()>merged.ids.size())merged=bar;
+            QStringList ids;for(const auto &bar:m_bars)for(const auto &id:bar.ids)if(!ids.contains(id))ids.append(id);
+            merged.ids=ids;merged.name=QObject::tr("Drawing toolbar");merged.edge=Left;merged.placement={};merged.settingsBeforeCommands=true;merged.adaptive=false;
+            m_bars={merged};m_builtin=false;saveBars();
+            settings.setValue(MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("showSizeSlider"),false);
+            settings.setValue(MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("showOpacitySlider"),false);
+            settings.setValue(mergedKey,true);
         }
         m_bars.first().adaptive=m_builtin;
         rebuild();
@@ -841,7 +852,7 @@ private:
 
     int extendedBarIndex() const {
         if(!inlineEnabled())return -1;
-        int best=-1,count=0;
+        int best=m_bars.size()==1?0:-1,count=0;
         for(int i=1;i<m_bars.size();++i) {
             int visible=0;for(const auto &id:m_bars[i].ids)if(auto action=m_commands.value(id))if(action->isVisible())++visible;
             if(visible>count){best=i;count=visible;}
@@ -849,7 +860,7 @@ private:
         return best;
     }
     void arrangeInline(QFrame *frame,const Bar &bar,bool enabled) {
-        auto *scroll=static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
+        auto *scroll=frame==m_toolbar?m_scroll:static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
         auto *size=frame->findChild<MobileInlineBrushSlider*>(QStringLiteral("_mobileInlineSize"));
         auto *opacity=frame->findChild<MobileInlineBrushSlider*>(QStringLiteral("_mobileInlineOpacity"));
         const bool vertical=verticalEdge(bar.edge);
@@ -859,7 +870,7 @@ private:
         const QMargins margins=row->contentsMargins();
         const int length=(vertical?frame->height()-margins.top()-margins.bottom():frame->width()-margins.left()-margins.right())-2;
         const int cross=qMax(1,(vertical?frame->width()-margins.left()-margins.right():frame->height()-margins.top()-margins.bottom())-2);
-        const int extra=length-extent;
+        const int extra=length-extent-(frame==m_toolbar?2*bar.target:0);
         if(enabled && extra>=64) {
             scroll->setFixedSize(vertical?QSize(cross,extent):QSize(extent,cross));
             size->setOrientation(vertical?Qt::Vertical:Qt::Horizontal);opacity->setOrientation(vertical?Qt::Vertical:Qt::Horizontal);
@@ -893,11 +904,16 @@ private:
         const bool historyAvailable=m_historyEnabled && !m_canvasOnly && !m_recentColors.isEmpty();
         const bool history=historyAvailable && main.colorHistory;
         if(main.placement.isValid()) {
-            m_toolbar->setGeometry(editedBarGeometry(m_toolbar,main,bounds,history,{}));
+            if(extendedBarIndex()==0) {
+                auto geometry=MobileCanvasLayoutEditor::absolute(main.placement,bounds);
+                if(mainVertical){geometry.setWidth(main.target+2+(history?historyThickness:0));geometry.setBottom(bounds.bottom());}
+                else {geometry.setHeight(main.target+2+(history?historyThickness:0));geometry.setRight(bounds.right());}
+                m_toolbar->setGeometry(geometry);
+            } else m_toolbar->setGeometry(editedBarGeometry(m_toolbar,main,bounds,history,{}));
         } else {
             const int available=mainVertical?bounds.height():bounds.width();
             const int breadth=main.target+2+(history?historyThickness:0);
-            const int length=qMin(pinned+stripLength+4,available);
+            const int length=extendedBarIndex()==0?available:qMin(pinned+stripLength+4,available);
             const int offset=(available-length)*main.alignment/2;
             const int x=mainVertical?(main.edge==Left?bounds.left():bounds.right()-breadth+1):
                                      bounds.left()+offset;
@@ -912,6 +928,7 @@ private:
             if(geometry.isValid())m_toolbar->setGeometry(geometry);
         }
         placeHistory(m_toolbar,main.edge,0,history);
+        arrangeInline(m_toolbar,main,extendedBarIndex()==0);
         QList<QRect> occupied=cutouts;
         if(!m_canvasOnly) {
             occupied.append(m_toolbar->geometry());
@@ -991,6 +1008,17 @@ private:
         if(canvas->property(overlayBoundsProperty()).toRect()!=usable)
             canvas->setProperty(overlayBoundsProperty(),usable);
         if(onToolbarPositioned)onToolbarPositioned();
+    }
+
+    void createInline(QFrame *frame,QBoxLayout *row,Edge edge)
+    {
+        for(const auto &role:{QStringLiteral("size"),QStringLiteral("opacity")}) {
+            auto *slider=new MobileInlineBrushSlider(role,verticalEdge(edge)?Qt::Vertical:Qt::Horizontal,frame);
+            slider->setRange(role==QStringLiteral("size")?.01:0,role==QStringLiteral("size")?m_inlineMaximum:1);
+            slider->setValue(role==QStringLiteral("size")?m_inlineSize:m_inlineOpacity);
+            slider->onValueChanged=[this,role](qreal value,bool final) {const auto changed=onInlineParameter;if(changed)changed(role,value,final);};
+            slider->hide();row->addWidget(slider);
+        }
     }
 
     void populate(QScrollArea *scroll,const Bar &bar,bool vertical)
@@ -1090,6 +1118,9 @@ private:
         auto *homeEffect=new QGraphicsOpacityEffect(home);
         homeEffect->setOpacity(main.homeOpacity/100.0);
         home->setGraphicsEffect(homeEffect);
+        for(const auto &name:{QStringLiteral("_mobileInlineSize"),QStringLiteral("_mobileInlineOpacity")})
+            if(auto *old=m_toolbar->findChild<MobileInlineBrushSlider*>(name)){mainRow->removeWidget(old);delete old;}
+        mainRow->setSizeConstraint(QLayout::SetNoConstraint);
         mainRow->removeWidget(settings);
         mainRow->removeWidget(m_scroll);
         mainRow->addWidget(main.settingsBeforeCommands?static_cast<QWidget*>(settings):m_scroll);
@@ -1101,6 +1132,7 @@ private:
         }
         m_scroll->setMinimumSize(vertical?main.target:0,vertical?0:main.target);
         populate(m_scroll,main,vertical);
+        createInline(m_toolbar,mainRow,main.edge);
         qDeleteAll(m_extra);
         m_extra.clear();
         qDeleteAll(m_toolbarFallbacks);
@@ -1127,13 +1159,7 @@ private:
             MobileTouchScroll::configure(scroll);
             row->addWidget(scroll);
             populate(scroll,bar,bar.edge==Left || bar.edge==Right);
-            for(const auto &role:{QStringLiteral("size"),QStringLiteral("opacity")}) {
-                auto *slider=new MobileInlineBrushSlider(role,verticalEdge(bar.edge)?Qt::Vertical:Qt::Horizontal,frame);
-                slider->setRange(role==QStringLiteral("size")?.01:0,role==QStringLiteral("size")?m_inlineMaximum:1);
-                slider->setValue(role==QStringLiteral("size")?m_inlineSize:m_inlineOpacity);
-                slider->onValueChanged=[this,role](qreal value,bool final) {const auto changed=onInlineParameter;if(changed)changed(role,value,final);};
-                slider->hide();row->addWidget(slider);
-            }
+            createInline(frame,row,bar.edge);
             m_extra.append(frame);
 
             auto *fallback=m_toolbarsMenu->addMenu(bar.name);

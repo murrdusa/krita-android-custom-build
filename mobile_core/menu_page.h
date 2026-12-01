@@ -8,6 +8,7 @@
 #include <QVBoxLayout>
 #include <QScopeGuard>
 #include "transient_panel.h"
+#include "menu_content.h"
 namespace MobileMenuPage {
 struct Context {
     QPointer<QWidget> host,anchor;
@@ -50,14 +51,7 @@ inline int exec(QDialog &dialog,Context context,QSize preferred=QSize(320,480)) 
     // QWidget::setLayout transfers both the layout and its child widgets.
     body->setLayout(dialog.layout());outer->addWidget(body,1);
     outer->setSizeConstraint(QLayout::SetNoConstraint);
-    for(auto *label:body->findChildren<QLabel*>()) {
-        label->setWordWrap(true);label->setMinimumWidth(0);
-        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-    }
-    for(auto *area:body->findChildren<QScrollArea*>())if(area->widgetResizable() && area->widget()) {
-        area->widget()->setMinimumWidth(0);
-        area->widget()->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
-    }
+    MobileMenuContent::fit(body);
     active()={context.host,context.anchor,context.back,panel};
     panel->anchorTo(context.anchor,preferred,true);
     QEventLoop loop;

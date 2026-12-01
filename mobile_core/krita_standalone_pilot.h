@@ -52,6 +52,11 @@ public:
 
         QSettings gestureSettings;
         MobileVolumeBindings::installDefaults(gestureSettings);
+        if(!gestureSettings.value(QStringLiteral("MobileStudio/pinchZoomDefaultV1"),false).toBool()) {
+            const QString pinch=QStringLiteral("MobileStudio/touchGestures/")+QString::number(KisShortcutConfiguration::TwoFingerDrag);
+            if(!gestureSettings.contains(pinch))gestureSettings.setValue(pinch,QStringList{QStringLiteral("Zoom and Rotate Canvas"),QStringLiteral("0")});
+            gestureSettings.setValue(QStringLiteral("MobileStudio/pinchZoomDefaultV1"),true);
+        }
         const QString cursorMigration=QStringLiteral("MobileStudio/hiddenBrushCursor");
         if(!gestureSettings.value(cursorMigration,false).toBool()) {
             KisConfig config(false);
