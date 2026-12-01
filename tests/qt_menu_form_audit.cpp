@@ -19,6 +19,7 @@ int main(int argc,char **argv){
   int last=0;
   for(int row=0;row<form->rowCount();++row){auto *label=form->itemAt(row,QFormLayout::LabelRole)->widget();auto *field=form->itemAt(row,QFormLayout::FieldRole)->widget();
    check(label->width()>20&&label->height()>=15,"gesture label collapsed");
+   check(label->geometry().right()<body->width(),"long gesture label clips at the right edge");
    check(field->y()>=label->geometry().bottom(),"gesture field overlaps its label");
    check(label->y()-last<25,"excessive empty vertical space");last=field->geometry().bottom();
   }
