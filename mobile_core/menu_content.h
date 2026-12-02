@@ -4,49 +4,103 @@
 #include <QFormLayout>
 #include <QLabel>
 #include <QScrollArea>
+#include <QCheckBox>
+#include <QPainter>
+#include <QStyleOptionButton>
 #include <QEvent>
-namespace MobileMenuContent {
-inline void constrain(QFormLayout *form) {
-    const auto *body=form->parentWidget();if(!body)return;
-    const auto margins=form->contentsMargins();
-    const int width=qMax(1,body->width()-margins.left()-margins.right());
-    for(int row=0;row<form->rowCount();++row) {
-        auto *item=form->itemAt(row,QFormLayout::LabelRole);
-        auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
-        if(label && label->maximumWidth()!=width)label->setMaximumWidth(width);
-    }
-}
-class FormWidth final:public QObject {
-    QFormLayout *m_form;
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QListWidget>
+#include <QCoreApplication>
+
+class MobileMenuCheckBox final:public QCheckBox {
 public:
-    explicit FormWidth(QFormLayout *form):QObject(form),m_form(form) {
-        setObjectName(QStringLiteral("_mobileFormWidth"));
-        if(auto *body=form->parentWidget())body->installEventFilter(this);
+    explicit MobileMenuCheckBox(const QString &text,QWidget *parent=nullptr):QCheckBox(text,parent){
+        QSizePolicy policy(QSizePolicy::Expanding,QSizePolicy::Minimum);policy.setHeightForWidth(true);setSizePolicy(policy);
+    }
+    explicit MobileMenuCheckBox(QWidget *parent=nullptr):MobileMenuCheckBox(QString(),parent){}
+    int heightForWidth(int width) const override {
+        const int indent=style()->pixelMetric(QStyle::PM_IndicatorWidth,nullptr,this)+10;
+        return qMax(40,fontMetrics().boundingRect(QRect(0,0,qMax(1,width-indent),10000),Qt::TextWordWrap|Qt::TextShowMnemonic,text()).height()+12);
+    }
+    QSize sizeHint() const override{return QSize(180,heightForWidth(180));}
+    QSize minimumSizeHint() const override{return QSize(60,40);}
+protected:
+    bool hitButton(const QPoint &point) const override{return rect().contains(point);}
+    void paintEvent(QPaintEvent *) override {
+        QStyleOptionButton option;initStyleOption(&option);option.text.clear();QPainter painter(this);
+        style()->drawControl(QStyle::CE_CheckBox,&option,&painter,this);
+        const int indent=style()->pixelMetric(QStyle::PM_IndicatorWidth,&option,this)+10;
+        painter.setPen(palette().color(isEnabled()?QPalette::Active:QPalette::Disabled,QPalette::WindowText));
+        painter.drawText(rect().adjusted(indent,3,-3,-3),Qt::AlignVCenter|Qt::TextWordWrap|Qt::TextShowMnemonic,text());
+    }
+};
+namespace MobileMenuContent {
+inline int bodyHeight(QWidget *body,int width) {
+    auto *layout=body?body->layout():nullptr;if(!layout)return body?body->sizeHint().height():0;
+    return qMax(layout->totalMinimumSize().height(),layout->hasHeightForWidth()?layout->totalHeightForWidth(width):layout->totalSizeHint().height());
+}
+class ScrollBody final:public QObject {
+    QScrollArea *m_area;bool m_pending=false;
+public:
+    explicit ScrollBody(QScrollArea *area):QObject(area),m_area(area){
+        setObjectName(QStringLiteral("_mobileScrollBody"));area->viewport()->installEventFilter(this);area->widget()->installEventFilter(this);update();
+    }
+    void update(){
+        if(m_pending)return;m_pending=true;QTimer::singleShot(0,this,[this](){
+            m_pending=false;auto *body=m_area->widget();if(!body)return;
+            const int height=bodyHeight(body,m_area->viewport()->width());
+            if(body->minimumHeight()!=height)body->setMinimumHeight(height);
+            for(auto *parent=m_area->parentWidget();parent;parent=parent->parentWidget())if(parent->property("_mobileMenuPanel").toBool()){
+                QCoreApplication::postEvent(parent,new QEvent(QEvent::LayoutRequest));break;
+            }
+        });
     }
     bool eventFilter(QObject *,QEvent *event) override {
-        if(event->type()==QEvent::Resize || event->type()==QEvent::Show || event->type()==QEvent::LayoutRequest)constrain(m_form);
-        return false;
+        if(event->type()==QEvent::Resize || event->type()==QEvent::Show || event->type()==QEvent::LayoutRequest)update();return false;
     }
 };
 inline void fit(QWidget *root) {
     if(!root)return;
     for(auto *form:root->findChildren<QFormLayout*>()) {
-        form->setRowWrapPolicy(QFormLayout::WrapAllRows);
-        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-        form->setFormAlignment(Qt::AlignLeft|Qt::AlignTop);
-        form->setLabelAlignment(Qt::AlignLeft|Qt::AlignVCenter);
-        form->setVerticalSpacing(6);
-        if(!form->findChild<QObject*>(QStringLiteral("_mobileFormWidth"),Qt::FindDirectChildrenOnly))new FormWidth(form);
-        for(int row=0;row<form->rowCount();++row) {
+        // Separate spanning rows give labels their full available width and
+        // propagate wrapped text height, including Android's larger fonts.
+        for(int row=form->rowCount()-1;row>=0;--row){
             auto *item=form->itemAt(row,QFormLayout::LabelRole);
-            auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;
-            if(label){label->setWordWrap(true);label->setMinimumWidth(0);label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);}
+            auto *label=item?qobject_cast<QLabel*>(item->widget()):nullptr;if(!label)continue;
+            auto taken=form->takeRow(row);auto *group=new QWidget(form->parentWidget());group->setProperty("_mobileFormRow",true);
+            auto *stack=new QVBoxLayout(group);stack->setContentsMargins(0,0,0,0);stack->setSpacing(4);
+            label->setWordWrap(true);label->setMinimumWidth(0);label->setMaximumWidth(QWIDGETSIZE_MAX);label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Minimum);
+            label->setProperty("_mobileFormLabel",true);stack->addWidget(label);delete taken.labelItem;
+            if(taken.fieldItem){
+                if(auto *field=taken.fieldItem->widget()){stack->addWidget(field);delete taken.fieldItem;}
+                else if(auto *layout=taken.fieldItem->layout())stack->addLayout(layout);
+            }
+            form->insertRow(row,group);
         }
-        constrain(form);
+        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);form->setFormAlignment(Qt::AlignLeft|Qt::AlignTop);form->setVerticalSpacing(7);
+    }
+    for(auto *label:root->findChildren<QLabel*>())if(!label->text().isEmpty() && label->sizePolicy().horizontalPolicy()!=QSizePolicy::Ignored){
+        label->setWordWrap(true);label->setMinimumWidth(0);label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Minimum);
     }
     for(auto *area:root->findChildren<QScrollArea*>())if(area->widgetResizable() && area->widget()) {
-        area->widget()->setMinimumWidth(0);
-        area->widget()->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        auto *body=area->widget();QPalette palette=body->palette();palette.setColor(QPalette::Window,QColor("#25262b"));body->setPalette(palette);body->setAutoFillBackground(true);body->setMinimumWidth(0);body->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        if(body->layout())body->layout()->setSizeConstraint(QLayout::SetNoConstraint);
+        if(!area->findChild<QObject*>(QStringLiteral("_mobileScrollBody"),Qt::FindDirectChildrenOnly))new ScrollBody(area);
     }
+}
+inline int desiredHeight(QWidget *root,int width,int fallback){
+    int desired=qMax(fallback,bodyHeight(root,width));
+    for(auto *area:root->findChildren<QScrollArea*>())if(area->isVisibleTo(root) && area->widget()){
+        const int chrome=qMax(0,root->height()-area->viewport()->height());
+        desired=qMax(desired,chrome+bodyHeight(area->widget(),qMax(60,area->viewport()->width())));
+    }
+    for(auto *view:root->findChildren<QAbstractItemView*>())if(view->isVisibleTo(root) && view->model()){
+        const int rows=qMin(2000,view->model()->rowCount());
+        int content=rows*qMax(40,view->sizeHintForRow(0));
+        if(auto *list=qobject_cast<QListWidget*>(view)){content=0;for(int i=0;i<rows;++i)content+=qMax(40,list->sizeHintForRow(i));}
+        desired=qMax(desired,qMax(0,root->height()-view->viewport()->height())+content);
+    }
+    return desired;
 }
 }

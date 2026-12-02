@@ -218,11 +218,11 @@ public:
             m_blurAmount=slider(i18n("Blur radius:"),0,100,i18n(" px"));
             m_blurAmount->setExponentRatio(2.0);
             m_blurAngle=slider(i18n("Blur direction:"),0,360,QStringLiteral("°"));
-            m_sampleLayers=new QCheckBox(i18n("Sample merged layers"),m_controls);
+            m_sampleLayers=new MobileMenuCheckBox(i18n("Sample merged layers"),m_controls);
             m_sampleLayers->setMinimumHeight(44);
             m_sampleLayers->setStyleSheet(QStringLiteral("color:#f4f4f5;"));
             details->addWidget(m_sampleLayers);
-            m_accumulateBlur=new QCheckBox(i18n("Accumulate blur along stroke"),m_controls);
+            m_accumulateBlur=new MobileMenuCheckBox(i18n("Accumulate blur along stroke"),m_controls);
             m_accumulateBlur->setMinimumHeight(44);
             m_accumulateBlur->setStyleSheet(QStringLiteral("color:#f4f4f5;"));
             details->addWidget(m_accumulateBlur);

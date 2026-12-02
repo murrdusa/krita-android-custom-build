@@ -554,7 +554,13 @@ inline void restrictAxis(QAbstractScrollArea *area,Qt::Orientation axis)
 inline void styleMenuDialog(QDialog &dialog,const QSize &preferred)
 {
     const QPointer<QDialog> live=&dialog;
-    QTimer::singleShot(0,&dialog,[live]() {if(live)MobileMenuContent::fit(live);});
+    QTimer::singleShot(0,&dialog,[live,preferred]() {
+        if(!live)return;MobileMenuContent::fit(live);
+        if(live->isVisible() && live->parentWidget()){
+            const int available=qMax(1,live->parentWidget()->window()->height()-20);
+            live->resize(live->width(),qMin(available,MobileMenuContent::desiredHeight(live,live->width(),preferred.height())));
+        }
+    });
     dialog.setWindowFlag(Qt::FramelessWindowHint,true);
     dialog.setStyleSheet(MobileMenuStyle::dialog());
     if(auto *parent=dialog.parentWidget()) {

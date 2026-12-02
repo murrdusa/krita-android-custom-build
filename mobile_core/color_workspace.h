@@ -318,7 +318,7 @@ public:
         addLevel(tr("Shadow hardness"),m_lighting.contrast,100);
         addLevel(tr("Light intensity"),m_lighting.intensity,200);
         lightingSettings->addLayout(levels);
-        auto *follow=new QCheckBox(tr("Auto-update base color"),lightingPage);
+        auto *follow=new MobileMenuCheckBox(tr("Auto-update base color"),lightingPage);
         follow->setAccessibleDescription(tr("Use colors picked outside the sphere as its base."));
         follow->setChecked(m_lighting.followColor);
         lightingSettings->addWidget(follow);
@@ -368,12 +368,23 @@ public:
         refreshLighting();
     }
 
+    void addDisplaySettings(const QList<QPointer<QAction>> &actions){
+        auto *scroll=new QScrollArea(m_pages);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+        MobileTouchScroll::configure(scroll);auto *body=new QWidget(scroll);auto *layout=new QVBoxLayout(body);
+        for(const auto &action:actions)if(action){
+            auto *option=new MobileMenuCheckBox(action->text(),body);option->setChecked(action->isChecked());layout->addWidget(option);
+            connect(option,&QCheckBox::clicked,action,[action](){if(action)action->trigger();});
+            connect(action,&QAction::changed,option,[option,action](){if(action){QSignalBlocker block(option);option->setChecked(action->isChecked());}});
+        }
+        layout->addStretch();scroll->setWidget(body);m_pages->addWidget(scroll);m_tabs->addTab(tr("Display"));
+    }
     QSize preferredPopupSize() const
     {
         const int chrome=outerRowsHeight()+4;
         switch(m_tabs->currentIndex()) {
         case 1:return QSize(320,m_valuesScroll->widget()->sizeHint().height()+chrome+10);
         case 2:return QSize(360,470+chrome);
+        case 3:return QSize(320,300+chrome);
         default:return QSize(344,328+chrome);
         }
     }
@@ -523,7 +534,7 @@ public:
             QSettings settings;
             m_sizeLevel=qBound(0,settings.value(QStringLiteral("MobileStudio/colorWheelSize"),1).toInt(),2);
             m_corner=qBound(0,settings.value(QStringLiteral("MobileStudio/colorWheelCorner"),0).toInt(),3);
-            m_history=MobileRecentColors::load();
+            m_history=MobileRecentColors::load(MobileRecentColors::pickerCapacity);
             m_showHistory=settings.value(QStringLiteral("MobileStudio/colorWheelHistory"),false).toBool();
             m_wheel=new MobileHueWheel(this,12);
             m_wheel->setMinimumSize(0,0);
@@ -622,7 +633,7 @@ public:
             QStringLiteral("MobileStudio/colorWheelRight"),7).toInt());
         m_bottomInset=qMax(0,saved.value(
             QStringLiteral("MobileStudio/colorWheelBottom"),7).toInt());
-        m_history=MobileRecentColors::load();
+        m_history=MobileRecentColors::load(MobileRecentColors::pickerCapacity);
         connectColorUpdates();
         refreshHistory();
         setExpanded(saved.value(
@@ -859,7 +870,7 @@ private:
         setGeometry(placement);
         m_wheel->setGeometry(0,0,wheelSide,wheelSide);
         m_historyRow->setVisible(history);
-        m_visibleSwatches=qBound(1,wheelSide/32,8);
+        m_visibleSwatches=qBound(1,wheelSide/22,12);
         refreshHistory();
         QRegion shape(m_wheel->geometry(),QRegion::Ellipse);
         if(history) {
@@ -914,7 +925,7 @@ private:
         auto *layout=new QHBoxLayout(row);
         layout->setContentsMargins(0,0,0,0);
         layout->setSpacing(2);
-        for(int i=0;i<8;++i) {
+        for(int i=0;i<12;++i) {
             auto *swatch=new QToolButton(row);
             swatch->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Expanding);
             if(m_wheelOnly)swatch->setMaximumWidth(44);
@@ -939,7 +950,7 @@ private:
         connect(provider,&KisCanvasResourceProvider::sigMobileStrokeColorsChanged,
                 this,[this](const QStringList &colors) {
             const bool wasEmpty=m_history.isEmpty();
-            m_history=colors;
+            m_history=MobileRecentColors::load(MobileRecentColors::pickerCapacity);
             refreshHistory();
             if(m_wheelOnly && m_showHistory && wasEmpty)updateForViewport();
         });
@@ -978,7 +989,7 @@ private:
     QList<QRect> m_wheelObstacles;
     int m_avoidBottom=0,m_avoidTop=0,m_avoidRight=0;
     bool m_wheelOnly=false,m_showHistory=false;
-    int m_visibleSwatches=8;
+    int m_visibleSwatches=12;
     QPoint m_dragStart,m_positionAtStart;
 };
 #endif // Q_OS_ANDROID

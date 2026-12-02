@@ -166,7 +166,7 @@ inline QVariantMap twoToolbarPreset()
     const QVariantMap top{
         {QStringLiteral("name"),QObject::tr("Top toolbar")},
         {QStringLiteral("commands"),QStringList{QStringLiteral("reference-images"),QStringLiteral("layers")}},
-        {QStringLiteral("edge"),0},{QStringLiteral("alignment"),2},
+        {QStringLiteral("edge"),0},{QStringLiteral("alignment"),2},{QStringLiteral("extend"),false},
         {QStringLiteral("opacity"),66},{QStringLiteral("colorHistory"),false},
         {QStringLiteral("settingsBeforeCommands"),true},
         {QStringLiteral("homeOpacity"),100}
@@ -178,7 +178,7 @@ inline QVariantMap twoToolbarPreset()
             QStringLiteral("tool-settings"),QStringLiteral("color"),
             QStringLiteral("eyedropper"),QStringLiteral("selection"),QStringLiteral("transform"),
             QStringLiteral("liquify"),QStringLiteral("tools")}},
-        {QStringLiteral("edge"),2},{QStringLiteral("colorHistory"),false}
+        {QStringLiteral("edge"),2},{QStringLiteral("colorHistory"),false},{QStringLiteral("extend"),true}
     };
     return {
         {QStringLiteral("preferences"),QVariantMap{

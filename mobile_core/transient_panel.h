@@ -80,6 +80,12 @@ public:
     }
 
 protected:
+    bool event(QEvent *event) override {
+        if(event->type()==QEvent::LayoutRequest && isVisible() && !m_positionPending){
+            m_positionPending=true;QTimer::singleShot(0,this,[this](){m_positionPending=false;if(isVisible())position();});
+        }
+        return QFrame::event(event);
+    }
     bool eventFilter(QObject *watched,QEvent *event) override
     {
         if(event->type()==QEvent::Hide && watched==parentWidget() && !isHidden()) {
@@ -144,6 +150,7 @@ protected:
     }
 
 private:
+    bool m_positionPending=false;
     bool m_refreshPending=false;
     bool m_allowSide=false;
     QPointer<QWidget> m_anchor,m_opener;
@@ -156,7 +163,7 @@ private:
         const QSize preferred=m_preferred.isValid()?m_preferred:
             QSize(450,qMin(440,qMax(1,bounds.height()*3/5)));
         const QSize size(qMin(preferred.width(),qMax(1,bounds.width()-16)),
-                         qMin(preferred.height(),qMax(1,bounds.height()-16)));
+                         qMin(MobileMenuContent::desiredHeight(this,qMin(preferred.width(),qMax(1,bounds.width()-16)),preferred.height()),qMax(1,bounds.height()-16)));
         QPoint origin((bounds.width()-size.width())/2,(bounds.height()-size.height())/2);
         if(m_anchor) {
             const QPoint anchor=parentWidget()->mapFromGlobal(m_anchor->mapToGlobal(QPoint()));

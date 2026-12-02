@@ -9,6 +9,7 @@
 #include <QScopeGuard>
 #include "transient_panel.h"
 #include "menu_content.h"
+#include "touch_scroll.h"
 namespace MobileMenuPage {
 struct Context {
     QPointer<QWidget> host,anchor;
@@ -49,7 +50,11 @@ inline int exec(QDialog &dialog,Context context,QSize preferred=QSize(320,480)) 
     QPointer<QWidget> body=new QWidget(panel);
     body->setStyleSheet(dialog.styleSheet());
     // QWidget::setLayout transfers both the layout and its child widgets.
-    body->setLayout(dialog.layout());outer->addWidget(body,1);
+    body->setLayout(dialog.layout());
+    if(body->findChildren<QScrollArea*>().isEmpty()){
+        auto *scroll=new QScrollArea(panel);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
+        MobileTouchScroll::configure(scroll);scroll->setWidget(body);outer->addWidget(scroll,1);
+    }else outer->addWidget(body,1);
     outer->setSizeConstraint(QLayout::SetNoConstraint);
     MobileMenuContent::fit(body);
     active()={context.host,context.anchor,context.back,panel};

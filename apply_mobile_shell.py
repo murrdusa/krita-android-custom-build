@@ -2002,10 +2002,6 @@ install(FILES org.kde.krita.desktop''',
         }
 #endif
 """+pinch_source[profile_end:]
-    pinch_source=one(pinch_source,
-        'QSettings().value(QStringLiteral("TabletUi/quickPinch"), true)',
-        'QSettings().value(QStringLiteral("TabletUi/quickPinch"), false)',
-        "default to Krita pinch handling without the optional quick reset")
     pinchfile.write_text(pinch_source,encoding="utf-8")
 
     gesture_header=root/"libs/ui/input/KisTouchGestureAction.h"

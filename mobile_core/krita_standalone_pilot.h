@@ -52,6 +52,12 @@ public:
 
         QSettings gestureSettings;
         MobileVolumeBindings::installDefaults(gestureSettings);
+        if(!gestureSettings.value(QStringLiteral("MobileStudio/menuDefaultsV2"),false).toBool()){
+            gestureSettings.setValue(QStringLiteral("TabletUi/quickPinch"),true);
+            gestureSettings.setValue(QStringLiteral("MobileStudio/keepLayersOpen"),false);
+            gestureSettings.setValue(QStringLiteral("MobileStudio/keepColorOpen"),false);
+            gestureSettings.setValue(QStringLiteral("MobileStudio/menuDefaultsV2"),true);
+        }
         if(!gestureSettings.value(QStringLiteral("MobileStudio/pinchZoomDefaultV1"),false).toBool()) {
             const QString pinch=QStringLiteral("MobileStudio/touchGestures/")+QString::number(KisShortcutConfiguration::TwoFingerDrag);
             if(!gestureSettings.contains(pinch))gestureSettings.setValue(pinch,QStringList{QStringLiteral("Zoom and Rotate Canvas"),QStringLiteral("0")});
@@ -496,10 +502,12 @@ public:
             lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());
         });
         preferences->addActions({settingsAction,inputAction,keyboardAction});
-        preferences->addActions({colorWheelAction,lightingSphereAction});
-        auto *wheelHistory=preferences->addAction(QObject::tr("Show recent colors below floating wheel"));
+        auto *wheelHistory=new QAction(QObject::tr("Show recent colors below floating wheel"),preferences);
         workspace->bindWheelHistory(wheelHistory);
         wheelHistory->setProperty("mobileKeepMenuOpen",true);
+        colorWheelAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool());
+        lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());
+        workspace->bindFloatingColorActions(colorWheelAction,lightingSphereAction,wheelHistory);
         preferences->addAction(presetsAction);
         for(auto *action:{viewMenu->menuAction(),selectionMenu->menuAction(),drawingMenu->menuAction(),
                           commandsAction,keyboardAction,toolsAction})action->setProperty("mobileToolsTab",true);
@@ -686,7 +694,17 @@ public:
                     qWarning() << "Independent Krita close canceled or rejected";
             });
         });
-        QObject::connect(homeAction,&QAction::triggered,window,
+        auto *homeMenu=new QMenu(QObject::tr("Home"),window);
+        auto *galleryAction=homeMenu->addAction(QObject::tr("Home gallery"));
+        QObject::connect(galleryAction,&QAction::triggered,window,[guardedHome](){if(guardedHome)guardedHome->showHome();});
+        auto *closeToHome=homeMenu->addAction(QObject::tr("Close current canvas and go Home"));
+        homeMenu->addActions({newAction,openAction,saveAction});
+        QObject::connect(homeAction,&QAction::triggered,window,[window,homeMenu,homeAction](){
+            auto *canvas=window->centralWidget();QWidget *anchor=nullptr;
+            for(auto *button:canvas->findChildren<QToolButton*>())if(button->defaultAction()==homeAction){anchor=button;break;}
+            mobileShowMenu(canvas,anchor,homeMenu);
+        });
+        QObject::connect(closeToHome,&QAction::triggered,window,
                          [alive,guardedHome,documents,deferViewCommand]() {
             if(!alive || !guardedHome)return;
             const bool empty=documents->openDocuments().isEmpty();

@@ -17,12 +17,20 @@ int main(int argc,char **argv){
   MobileTouchScroll::configure(area);MobileMenuContent::fit(&root);root.show();QTest::qWait(30);
   check(area->horizontalScrollBar()->maximum()==0,"settings require sideways scrolling");
   int last=0;
-  for(int row=0;row<form->rowCount();++row){auto *label=form->itemAt(row,QFormLayout::LabelRole)->widget();auto *field=form->itemAt(row,QFormLayout::FieldRole)->widget();
-   check(label->width()>20&&label->height()>=15,"gesture label collapsed");
-   check(label->geometry().right()<body->width(),"long gesture label clips at the right edge");
-   check(field->y()>=label->geometry().bottom(),"gesture field overlaps its label");
-   check(label->y()-last<25,"excessive empty vertical space");last=field->geometry().bottom();
+  auto groups=body->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly);
+  std::sort(groups.begin(),groups.end(),[](QWidget *a,QWidget *b){return a->y()<b->y();});
+  for(auto *group:groups)if(group->property("_mobileFormRow").toBool()){
+   auto *label=group->findChild<QLabel*>();auto *field=group->findChild<QComboBox*>();
+   check(label && field && label->width()>20 && label->height()>=15,"gesture label collapsed");
+   check(label->geometry().right()<group->width(),"long gesture label clips at the right edge");
+   check(field->y()>label->geometry().bottom(),"gesture field overlaps its label");
+   check(group->y()-last<25,"excessive empty vertical space");last=group->geometry().bottom();
   }
+  const int old=body->minimumHeight();root.resize(260,520);QTest::qWait(25);
+  check(body->minimumHeight()>=old,"wrapped content shrank vertically at narrow width");
+  MobileMenuCheckBox option("Drag reference images with one finger in any drawing tool",&root);
+  option.resize(220,option.heightForWidth(220));check(option.height()>40,"checkbox text does not wrap");
+
  }
  MobileFlickMotion::Tracker motion;motion.begin(300,0);motion.move(240,20);motion.move(180,40);
  check(motion.target(300,0,2000,41)>300,"pen flick lacks momentum");

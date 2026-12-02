@@ -461,6 +461,7 @@ public:
         if(self && m_toolOptions)showOverlay(m_toolOptions);
     }
 
+    void bindFloatingColorActions(QAction *wheel,QAction *sphere,QAction *history){m_colorDisplayActions={wheel,sphere,history};}
     void toggleColor(QWidget *lightingOpener=nullptr)
     {
         if(m_colorPopup && m_colorPopup->isVisible()) {
@@ -478,6 +479,7 @@ public:
         layout->setContentsMargins(2,2,2,2);
         m_colorPicker=new MobileColorPicker(panel,provider,m_lighting,m_sphere);
         layout->addWidget(m_colorPicker);
+        m_colorPicker->addDisplaySettings(m_colorDisplayActions);
         m_colorPicker->onSphereColor=[this](const QColor &color) {sampleLightingSphere(color);};
         if(lightingOpener)m_colorPicker->showLighting();
         QWidget *anchor=lightingOpener;
@@ -907,7 +909,7 @@ public:
             form->addRow(penReset);
             connect(penReset,&QPushButton::clicked,&dialog,[penMaximum]() {penMaximum->setValue(100);});
 
-            auto *finger=new QCheckBox(QObject::tr(
+            auto *finger=new MobileMenuCheckBox(QObject::tr(
                 "Finger contact area controls brush pressure"),body);
             finger->setObjectName(QStringLiteral("mobileFingerPressureEnabled"));
             finger->setChecked(settings.value(QString::fromLatin1(
@@ -945,7 +947,7 @@ public:
             // hit testing even while Paint/Erase/Blend is active.
             // Expose the same persisted preferences used by the
             // independent-canvas input patch.
-            auto *referenceDrag=new QCheckBox(QObject::tr(
+            auto *referenceDrag=new MobileMenuCheckBox(QObject::tr(
                 "Drag reference images with one finger in any tool"),body);
             referenceDrag->setChecked(settings.value(
                 QStringLiteral("TabletUi/referenceFingerDrag"),true).toBool());
@@ -955,7 +957,7 @@ public:
                     QSettings().setValue(
                         QStringLiteral("TabletUi/referenceFingerDrag"),enabled);
                 });
-            auto *referenceResize=new QCheckBox(QObject::tr(
+            auto *referenceResize=new MobileMenuCheckBox(QObject::tr(
                 "Two-finger resize and rotate reference images"),body);
             referenceResize->setChecked(settings.value(
                 QStringLiteral("TabletUi/referenceTwoFinger"),true).toBool());
@@ -965,7 +967,7 @@ public:
                     QSettings().setValue(
                         QStringLiteral("TabletUi/referenceTwoFinger"),enabled);
                 });
-            auto *referenceFlip=new QCheckBox(QObject::tr(
+            auto *referenceFlip=new MobileMenuCheckBox(QObject::tr(
                 "Double-tap reference image to flip horizontally"),body);
             referenceFlip->setChecked(settings.value(
                 QStringLiteral("TabletUi/referenceDoubleTapEnabled"),
@@ -1000,7 +1002,7 @@ public:
             referenceFlipInfo->setWordWrap(true);
             form->addRow(referenceFlipInfo);
 
-            auto *mirrorAtPen=new QCheckBox(QObject::tr("Keep drawing point in place when mirroring"),body);
+            auto *mirrorAtPen=new MobileMenuCheckBox(QObject::tr("Keep drawing point in place when mirroring"),body);
             mirrorAtPen->setChecked(settings.value(
                 QStringLiteral("MobileStudio/mirrorAtPen"),true).toBool());
             form->addRow(mirrorAtPen);
@@ -1017,10 +1019,10 @@ public:
                 &dialog,[](int value) {
                     QSettings().setValue(QStringLiteral("TabletUi/doubleTapMs"),value);
                 });
-            auto *pinch=new QCheckBox(QObject::tr(
+            auto *pinch=new MobileMenuCheckBox(QObject::tr(
                 "Quick two-finger pinch: reset canvas view"),body);
             pinch->setChecked(settings.value(
-                QStringLiteral("TabletUi/quickPinch"),false).toBool());
+                QStringLiteral("TabletUi/quickPinch"),true).toBool());
             form->addRow(pinch);
             QObject::connect(pinch,&QCheckBox::toggled,&dialog,[](bool checked) {
                 QSettings().setValue(QStringLiteral("TabletUi/quickPinch"),checked);
@@ -1041,12 +1043,12 @@ public:
             body=new QWidget(buttonScroll);body->setObjectName(QStringLiteral("mobileButtonSettingsBody"));
             form=new QFormLayout(body);form->setRowWrapPolicy(QFormLayout::WrapAllRows);form->setVerticalSpacing(8);
             buttonScroll->setWidget(body);pages->addWidget(buttonScroll);
-            auto *volume=new QCheckBox(QObject::tr(
+            auto *volume=new MobileMenuCheckBox(QObject::tr(
                 "Use volume keys for drawing actions"),body);
             volume->setChecked(settings.value(
                 QStringLiteral("TabletUi/volumeKeys"),true).toBool());
             form->addRow(volume);
-            auto *protectBack=new QCheckBox(tr("Keep Android Back from leaving the canvas"),body);
+            auto *protectBack=new MobileMenuCheckBox(tr("Keep Android Back from leaving the canvas"),body);
             protectBack->setChecked(settings.value(
                 QStringLiteral("MobileStudio/protectCanvasBack"),false).toBool());
             form->addRow(protectBack);
@@ -1527,16 +1529,18 @@ public:
             layout->addWidget(persistentPanels);
             layout->addWidget(new QLabel(QObject::tr("Floating brush sliders"),body));
             layout->addWidget(floatingSliders);
-            auto *extendToolbar=new QCheckBox(tr("Extend drawing toolbar with Size / Opacity"),body);
-            extendToolbar->setChecked(MobileNativeCommandLayout::inlineEnabled());
-            layout->addWidget(extendToolbar);
-            auto *fade=new QCheckBox(QObject::tr("Fade idle panels"),body);
+            for(const auto &action:m_colorDisplayActions)if(action){
+                auto *option=new MobileMenuCheckBox(action->text(),body);option->setChecked(action->isChecked());layout->addWidget(option);
+                connect(option,&QCheckBox::clicked,action,[action](){if(action)action->trigger();});
+                connect(action,&QAction::changed,option,[option,action](){if(action){QSignalBlocker block(option);option->setChecked(action->isChecked());}});
+            }
+            auto *fade=new MobileMenuCheckBox(QObject::tr("Fade idle panels"),body);
             fade->setChecked(m_fadePanels);
             layout->addWidget(fade);
-            auto *fadeSphere=new QCheckBox(tr("Fade idle color sphere"),body);
+            auto *fadeSphere=new MobileMenuCheckBox(tr("Fade idle color sphere"),body);
             fadeSphere->setChecked(m_fadeSphere);
             layout->addWidget(fadeSphere);
-            auto *fadeToolbars=new QCheckBox(tr("Fade idle toolbars"),body);
+            auto *fadeToolbars=new MobileMenuCheckBox(tr("Fade idle toolbars"),body);
             fadeToolbars->setChecked(m_fadeToolbars);
             layout->addWidget(fadeToolbars);
             auto *fadeDetails=new QWidget(body);
@@ -1606,7 +1610,7 @@ public:
             layout->addWidget(opacityDrag);
             layout->addWidget(new QLabel(QObject::tr("Brush size button"),body));
             layout->addWidget(sizeDrag);
-            auto *sampleColor=new QCheckBox(tr("Drag Color to sample"),body);
+            auto *sampleColor=new MobileMenuCheckBox(tr("Drag Color to sample"),body);
             sampleColor->setChecked(QSettings().value(
                 MobileToolbarDrag::preference("sample"),true).toBool());
             layout->addWidget(sampleColor);
@@ -1618,8 +1622,6 @@ public:
             // Closing the dialog must not resume settings writes through
             // a deleted this pointer after the nested event loop exits.
             if(MobileMenuPage::exec(dialog,navigation,QSize(320,520))!=QDialog::Accepted || !alive || !host)return;
-            if(m_toolbarLayout)m_toolbarLayout->setInlineEnabled(extendToolbar->isChecked());
-            else QSettings().setValue(MobileNativeCommandLayout::inlinePreference(),extendToolbar->isChecked());
             const int panelMode=persistentPanels->currentData().toInt();
             m_keepLayers=bool(panelMode&1);
             m_keepColor=bool(panelMode&2);
@@ -1918,7 +1920,7 @@ protected:
 private:
     void readWorkspacePreferences(const QSettings &settings)
     {
-        m_keepLayers=settings.value(QStringLiteral("MobileStudio/keepLayersOpen"),true).toBool();
+        m_keepLayers=settings.value(QStringLiteral("MobileStudio/keepLayersOpen"),false).toBool();
         m_keepColor=settings.value(QStringLiteral("MobileStudio/keepColorOpen"),false).toBool();
         const bool oldSliders=settings.value(QStringLiteral("MobileStudio/showBrushSliders"),false).toBool();
         m_showSize=settings.value(QStringLiteral("MobileStudio/showSizeSlider"),oldSliders).toBool();
@@ -3038,9 +3040,10 @@ private:
     bool m_sampleActiveLayer=false,m_sampleLayerOnly=false;
     QTimer m_samplePreviewTimer;
     QPoint m_samplePoint;
+    QList<QPointer<QAction>> m_colorDisplayActions;
     QString m_dragParameter;
     qreal m_dragBaseline=0,m_dragMaximum=1;
-    bool m_keepLayers=true,m_keepColor=true,m_showSize=false,m_showOpacity=false;
+    bool m_keepLayers=false,m_keepColor=false,m_showSize=false,m_showOpacity=false;
     bool m_canvasOnly=false,m_canvasLayoutEditing=false;
     bool m_overlayPlacementQueued=false,m_overlayPlacementInProgress=false;
     QVariantMap m_panelPlacements;

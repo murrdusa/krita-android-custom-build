@@ -196,6 +196,7 @@ int main(int argc,char **argv)
     // native action visibility changes after the layout has been created.
     auto fitted=selectionSaved;
     auto fittedSide=fitted.last().toMap();
+    fittedSide.insert(QStringLiteral("extend"),false); // Explicit per-toolbar setting replaces the old global switch.
     fittedSide.insert(QStringLiteral("placement"),QRectF(0,0,0.1,2.0));
     fitted[fitted.size()-1]=fittedSide;
     local.setValue(group(portraitId)+QStringLiteral("toolbars"),fitted);

@@ -64,5 +64,11 @@ int main(int argc,char **argv){
     bar=drawing(layout);size=bar->findChild<MobileInlineBrushSlider*>("_mobileInlineSize");opacity=bar->findChild<MobileInlineBrushSlider*>("_mobileInlineOpacity");
     check(bar->width()>bar->height()&&size->isVisible()&&size->width()>size->height(),"rotated inline controls are not aligned with toolbar");
     check(qAbs(size->width()-opacity->width())<=1&&bar->geometry().right()==canvas->width()-3,"horizontal expansion or 50/50 split failed");
+    auto stored=QSettings().value(key).toList();auto extra=stored.first().toMap();extra.insert("name","Second");extra.insert("edge",3);extra.insert("commands",QStringList{"paint","erase"});extra.insert("extend",true);extra.remove("placement");stored.append(extra);QSettings().setValue(key,stored);layout->reloadSettings();QTest::qWait(70);
+    auto *second=canvas->findChild<QFrame*>("_mobileCustomToolbar");check(second&&second->isVisible(),"second toolbar missing");
+    auto *secondSize=second->findChild<MobileInlineBrushSlider*>("_mobileInlineSize");check(secondSize&&secondSize->isVisible(),"independent second toolbar expansion failed");
+    extra.insert("extend",false);stored[1]=extra;QSettings().setValue(key,stored);layout->reloadSettings();QTest::qWait(70);
+    second=canvas->findChild<QFrame*>("_mobileCustomToolbar");check(second&&!second->findChild<MobileInlineBrushSlider*>("_mobileInlineSize")->isVisible(),"disabled secondary toolbar still extended");
+    check(canvas->findChild<QFrame*>("_mobileNativeToolbar")->findChild<MobileInlineBrushSlider*>("_mobileInlineSize")->isVisible(),"second toolbar preference disabled primary expansion");
     qInfo("PASS: proportional hue ring and hit testing, compact squares, top background, native inline values and edge expansion in both orientations");
 }

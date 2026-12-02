@@ -2,6 +2,14 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 2 — menus grow to content and color/toolbar settings placement
+
+- Shared forms now place each label/control pair in a full-width vertical row, propagating wrapped text height instead of squeezing labels into QFormLayout's label column. App-owned menu checkboxes wrap, retain full-row hit targets and accessible text. Scroll bodies retain their required vertical height; longer panels/dialogs use available screen height before scrolling. Action lists wrap long labels. Toolbar editor Details remains scrollable, keeps a usable tools list and preserves readable controls at large fonts.
+- Home opens a menu anchored beside its toolbar button, with outside-tap dismissal. Home gallery can be opened without closing artwork; the explicit Close current canvas and go Home entry retains the existing native save/discard/cancel transaction and guarded view identity. Main/Tools selection is persisted in QSettings and restored when Settings reopens.
+- Floating wheel, lighting sphere and recent-colors visibility controls moved from Main into Workspace Settings and the Color picker's new Display tab, sharing the same live QActions. Floating wheel history now fits a swatch per 22 logical pixels, up to 12; history still comes from the existing 24-entry stroke-color store.
+- Extend to screen edge with Size / Opacity is a per-toolbar Details checkbox in Customize toolbar commands; it is stored with each toolbar and captured by layout presets. The legacy global choice migrates once, preserving its selected drawing toolbar. Multiple toolbars can independently extend or remain compact. Quick pinch defaults on; panel retention defaults Neither. These defaults migrate once and remain editable afterward.
+- Local checks cover full-height toolbar Details at a 19px font, nonoverlapping wrapped controls, independent toolbar extension, saved profiles, menu lifetime/input focus, scrolling and volume input. Final exact-source Android build pending. Phone behavior remains unverified; no APK upload requested.
+
 ## December 1 — menu labels, pen scrolling and single left toolbar
 
 - Shared menu forms preserve readable labels above their controls instead of assigning labels Ignored width. Settings pages, transient panels and styled dialogs share the rule; narrow scrolling stays vertical. More gesture choices use nested anchored pages. Tools and Brush/Erase/Blend browsers now receive their actual toolbar opener and native canvas parent.

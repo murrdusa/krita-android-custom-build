@@ -77,6 +77,9 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
     layout->setContentsMargins(4,4,4,4);
     auto *list=new QListWidget(panel);
     const int rowHeight=qMax(40,list->fontMetrics().height()+12);
+    list->setWordWrap(true);list->setTextElideMode(Qt::ElideNone);
+    const int textWidth=qMax(60,qMin(300,host->width()-16)-48);int totalHeight=12;
+    const auto rowSize=[list,textWidth,rowHeight](const QString &text){return QSize(0,qMax(rowHeight,list->fontMetrics().boundingRect(QRect(0,0,textWidth,10000),Qt::TextWordWrap,text).height()+12));};
     for(auto *action:menu.actions()) {
         if(!action->isVisible() || action->isSeparator())continue;
         if(action->property("mobileSectionHeading").toBool()) {
@@ -86,7 +89,7 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
             heading->setFont(font);
             heading->setForeground(QColor("#bfc9dc"));
             heading->setFlags(Qt::NoItemFlags);
-            heading->setSizeHint(QSize(0,rowHeight));
+            heading->setSizeHint(rowSize(heading->text()));totalHeight+=heading->sizeHint().height();
             continue;
         }
         auto *item=new QListWidgetItem(action->icon(),
@@ -94,7 +97,7 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
             QString(action->text()).remove(QLatin1Char('&'))+
             (action->menu()?QStringLiteral("  ›"):QString()),list);
         item->setData(Qt::UserRole,action->data());
-        item->setSizeHint(QSize(0,rowHeight));
+        item->setSizeHint(rowSize(item->text()));totalHeight+=item->sizeHint().height();
         if(!action->isEnabled())item->setFlags(Qt::NoItemFlags);
     }
     if(!list->count()) {panel->deleteLater();return nullptr;}
@@ -107,7 +110,7 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
         if(!keepOpen || !keepOpen(value))panel->close();
         if(alive)QTimer::singleShot(0,alive.data(),[picked,value]() {picked(value);});
     });
-    panel->anchorTo(anchor,QSize(300,12+rowHeight*list->count()),true);
+    panel->anchorTo(anchor,QSize(300,totalHeight),true);
     panel->present();
     return panel;
 }
@@ -184,7 +187,7 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
                 if(auto *layout=qobject_cast<QVBoxLayout*>(panel->layout()))layout->insertWidget(0,tabs);
                 QObject::connect(tabs,&QTabBar::currentChanged,panel,[root,opener,main,tools,panel](int index) {
                     if(!root || !main || !tools)return;
-                    main->setProperty("mobileActiveTab",index);panel->close();
+                    main->setProperty("mobileActiveTab",index);QSettings().setValue(QStringLiteral("MobileStudio/settingsMenuTab"),index);panel->close();
                     if(root)QTimer::singleShot(0,root,[root,opener,main,tools,index]() {
                         if(root && main && tools)mobileShowMenu(root,opener,index?tools.data():main.data());
                     });

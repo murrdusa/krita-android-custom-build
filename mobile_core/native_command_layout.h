@@ -100,7 +100,7 @@ public:
         menu->setObjectName(QStringLiteral("_mobileNativeSettingsMenu"));
         menu->setTitle(QObject::tr("Settings and commands"));
         QObject::connect(settings,&QAction::triggered,menu,[canvas,more,menu]() {
-            const bool tools=menu->property("mobileActiveTab").toInt()==1;
+            const bool tools=QSettings().value(QStringLiteral("MobileStudio/settingsMenuTab"),menu->property("mobileActiveTab")).toInt()==1;
             auto *tab=tools?menu->findChild<QMenu*>(QStringLiteral("_mobileNativeToolsMenu")):menu;
             mobileShowMenu(canvas,more,tab?tab:menu);
         });
@@ -196,7 +196,12 @@ public:
 
     static QString inlinePreference(){return QStringLiteral("MobileStudio/extendDrawingToolbar");}
     static bool inlineEnabled(){return QSettings().value(inlinePreference(),true).toBool();}
-    void setInlineEnabled(bool enabled){QSettings().setValue(inlinePreference(),enabled);requestPosition();}
+    void setInlineEnabled(bool enabled){
+        QSettings().setValue(inlinePreference(),enabled);int best=m_bars.size()>1?1:0;
+        for(int i=best+1;i<m_bars.size();++i)if(m_bars[i].ids.size()>m_bars[best].ids.size())best=i;
+        for(int i=0;i<m_bars.size();++i)m_bars[i].extend=enabled && i==best;
+        saveBars();requestPosition();
+    }
     std::function<void(const QString&,qreal,bool)> onInlineParameter;
     void syncInlineParameters(qreal size,qreal opacity,qreal maximum) {
         m_inlineSize=size;m_inlineOpacity=opacity;m_inlineMaximum=maximum;
@@ -371,6 +376,7 @@ private:
         bool adaptive=false;
         bool colorHistory=true;
         bool settingsBeforeCommands=false;
+        bool extend=false;
     };
 
     MobileNativeCommandLayout(QWidget *canvas,const Commands &commands,
@@ -422,6 +428,7 @@ private:
     {
         m_bars={defaultBar()};
         QSettings settings;
+        bool hadInline=false;for(const auto &value:settings.value(settingsKey()).toList())if(value.toMap().contains(QStringLiteral("extend")))hadInline=true;
         if(!settings.contains(settingsKey()) && !settings.contains(
             MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("primaryToolbarCommands"))) {
             const auto factory=MobileWorkspaceProfiles::singleToolbarPreset().value(QStringLiteral("layout")).toMap();
@@ -453,6 +460,7 @@ private:
                 bar.colorHistory=data.value(QStringLiteral("colorHistory"),
                     settings.value(QStringLiteral("MobileStudio/toolbarColorHistory"),true)).toBool();
                 bar.settingsBeforeCommands=data.value(QStringLiteral("settingsBeforeCommands"),false).toBool();
+                bar.extend=data.value(QStringLiteral("extend"),false).toBool();
                 bar.placement=data.value(QStringLiteral("placement")).toRectF();
                 m_bars.append(bar);
             }
@@ -514,6 +522,11 @@ private:
             settings.setValue(MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("showOpacitySlider"),false);
             settings.setValue(mergedKey,true);
         }
+        const auto inlineKey=MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("inlinePerToolbarV1");
+        if(!settings.value(inlineKey,false).toBool()){
+            if(!hadInline && inlineEnabled()){int best=m_bars.size()>1?1:0;for(int i=best+1;i<m_bars.size();++i)if(m_bars[i].ids.size()>m_bars[best].ids.size())best=i;m_bars[best].extend=true;}
+            settings.setValue(inlineKey,true);saveBars();
+        }
         m_bars.first().adaptive=m_builtin;
         rebuild();
         if(m_applyWorkspace)m_applyWorkspace(m_profile,m_portrait);
@@ -559,6 +572,7 @@ private:
                 {QStringLiteral("placement"),bar.placement},
                 {QStringLiteral("colorHistory"),bar.colorHistory},
                 {QStringLiteral("settingsBeforeCommands"),bar.settingsBeforeCommands},
+                {QStringLiteral("extend"),bar.extend},
                 {QStringLiteral("homeOpacity"),bar.homeOpacity}
             };
             values.append(value);
@@ -794,7 +808,7 @@ private:
                 return vertical?a.rect.top()<b.rect.top():a.rect.left()<b.rect.left();
             });
             const int spacing=m_bars[index].spacing;
-            const bool extended=index==extendedBarIndex();
+            const bool extended=m_bars[index].extend;
             target.fitSize=[canvas=QPointer<QWidget>(canvas),vertical,strip,index,spacing,textWidths,extended](const QSize &requested,bool rotated) {
                 if(!canvas)return requested;
                 const QRect bounds=controlBounds(canvas);
@@ -850,15 +864,6 @@ private:
         });
     }
 
-    int extendedBarIndex() const {
-        if(!inlineEnabled())return -1;
-        int best=m_bars.size()==1?0:-1,count=0;
-        for(int i=1;i<m_bars.size();++i) {
-            int visible=0;for(const auto &id:m_bars[i].ids)if(auto action=m_commands.value(id))if(action->isVisible())++visible;
-            if(visible>count){best=i;count=visible;}
-        }
-        return best;
-    }
     void arrangeInline(QFrame *frame,const Bar &bar,bool enabled) {
         auto *scroll=frame==m_toolbar?m_scroll:static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
         auto *size=frame->findChild<MobileInlineBrushSlider*>(QStringLiteral("_mobileInlineSize"));
@@ -904,7 +909,7 @@ private:
         const bool historyAvailable=m_historyEnabled && !m_canvasOnly && !m_recentColors.isEmpty();
         const bool history=historyAvailable && main.colorHistory;
         if(main.placement.isValid()) {
-            if(extendedBarIndex()==0) {
+            if(m_bars.first().extend) {
                 auto geometry=MobileCanvasLayoutEditor::absolute(main.placement,bounds);
                 if(mainVertical){geometry.setWidth(main.target+2+(history?historyThickness:0));geometry.setBottom(bounds.bottom());}
                 else {geometry.setHeight(main.target+2+(history?historyThickness:0));geometry.setRight(bounds.right());}
@@ -913,7 +918,7 @@ private:
         } else {
             const int available=mainVertical?bounds.height():bounds.width();
             const int breadth=main.target+2+(history?historyThickness:0);
-            const int length=extendedBarIndex()==0?available:qMin(pinned+stripLength+4,available);
+            const int length=m_bars.first().extend?available:qMin(pinned+stripLength+4,available);
             const int offset=(available-length)*main.alignment/2;
             const int x=mainVertical?(main.edge==Left?bounds.left():bounds.right()-breadth+1):
                                      bounds.left()+offset;
@@ -928,7 +933,7 @@ private:
             if(geometry.isValid())m_toolbar->setGeometry(geometry);
         }
         placeHistory(m_toolbar,main.edge,0,history);
-        arrangeInline(m_toolbar,main,extendedBarIndex()==0);
+        arrangeInline(m_toolbar,main,m_bars.first().extend);
         QList<QRect> occupied=cutouts;
         if(!m_canvasOnly) {
             occupied.append(m_toolbar->geometry());
@@ -943,7 +948,7 @@ private:
                 const auto &spec=m_bars.at(i+1);
                 if(spec.edge!=edge)continue;
                 auto *frame=m_extra.at(i);
-                const bool extended=i+1==extendedBarIndex();
+                const bool extended=spec.extend;
                 if(spec.placement.isValid()) {
                     bool showHistory=historyAvailable && spec.colorHistory;
                     QRect geometry;
@@ -1286,7 +1291,7 @@ private:
         layout->addWidget(selector);
         auto *list=new QListWidget(&dialog);
         list->setStyleSheet(QStringLiteral("QListWidget::item{min-height:42px;padding:4px;}"));
-        MobileTouchScroll::configureList(list);
+        MobileTouchScroll::configureList(list);list->setMinimumHeight(120);
         layout->addWidget(list,1);
         auto bars=m_bars;
         for(auto &bar:bars)bar.adaptive=false;
@@ -1331,7 +1336,10 @@ private:
         propertyForm->addRow(QObject::tr("Toolbar name"),barName);
         propertyForm->addRow(QObject::tr("Button spacing"),barSpacing);
         propertyForm->addRow(QObject::tr("Toolbar opacity"),opacityRow);
-        auto *barHistory=new QCheckBox(QObject::tr("Show color history on this toolbar"),&dialog);
+        auto *barExtend=new MobileMenuCheckBox(QObject::tr("Extend to screen edge with Size / Opacity"),properties);
+        barExtend->setObjectName(QStringLiteral("mobileToolbarExtend"));propertyForm->addRow(barExtend);
+        QObject::connect(barExtend,&QCheckBox::toggled,&dialog,[&](bool enabled){bars[current].extend=enabled;});
+        auto *barHistory=new MobileMenuCheckBox(QObject::tr("Show color history on this toolbar"),&dialog);
         layout->insertWidget(2,barHistory);
         barHistory->setVisible(bool(m_selectColor));
         layout->insertWidget(2,properties);
@@ -1341,7 +1349,7 @@ private:
             QSignalBlocker nameBlock(barName);
             QSignalBlocker spacingBlock(barSpacing);
             QSignalBlocker opacityBlock(barOpacity);
-            QSignalBlocker historyBlock(barHistory);
+            QSignalBlocker historyBlock(barHistory);QSignalBlocker extendBlock(barExtend);barExtend->setChecked(bars.at(current).extend);
             barName->setText(bars.at(current).name);
             barName->setEnabled(current>0);
             barSpacing->setValue(bars.at(current).spacing);
