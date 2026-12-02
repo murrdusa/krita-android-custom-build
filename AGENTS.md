@@ -15,6 +15,11 @@ Use [FEATURE-BASELINE.md](FEATURE-BASELINE.md) to preserve existing behavior dur
 - **Do not polish or redesign the UI now.** First finish independent startup/application architecture, then fill in core functionality; design the final interface when functional foundations stop moving. Preserve currently working controls rather than rewriting them for aesthetics.
 - **Do not upload/release APKs** unless the user explicitly asks. `APK-UPLOAD-REQUEST.md` has intentionally paused automatic publishing.
 
+## Windows laptop workflow
+
+- See [REMOTE-DEVELOPMENT.md](REMOTE-DEVELOPMENT.md). On the laptop, edit the local Git clone and push committed work to main; do not install the Android compiler there. `tools/PC-Build.cmd -Action Build` waits for that exact commit and downloads a checksum-verified APK into ignored `artifacts/`.
+- The separate WSL checkout on Murrdusa follows GitHub through the Windows login task `Krita Android Build Watcher`. It shares the existing Docker/compiler cache and publishes statuses through the reporter. Never overwrite the active desktop editing checkout with watcher updates.
+- On December 2, 2026 the user explicitly authorized automatic public APK publication after successful PC builds. `APK-UPLOAD-REQUEST.md` records this ongoing authorization for the dedicated `krita-mobile-studio-pc-builds` prerelease; this is the applicable exception to the general no-upload default above. Failed builds must retain the last successful APK. GitHub-hosted compilation remains manual-only.
 ## Mobile interaction requirements
 
 **UI consolidation rule (added November 11):** `Edit UI Layout` is the **sole** user-facing route for moving, resizing, and rotating on-canvas panels and toolbars. Do not resurrect numeric corner/size dialogs or add parallel resize buttons. `Customize toolbar commands` manages command membership, toolbar creation/deletion and compact inline properties only; no secondary appearance dialog. `Workspace Settings` owns behavior (panel persistence, floating-slider visibility, fading, toolbar gestures), not layout geometry. Keep compatibility with existing QSettings keys when reducing controls. Reduce unnecessary labels and nested menus but never silently discard a supported native Krita command or change the active document's content. All settings dialogs must retain the shared tap-versus-swipe policy.

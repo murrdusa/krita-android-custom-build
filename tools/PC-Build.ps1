@@ -36,7 +36,7 @@ if($Action -eq 'Wait'){
  }while((Get-Date) -lt $deadline)
  if(!$build -or $build.state -ne 'success'){throw 'Timed out. Check the PC is awake, signed in, and Docker is running.'}
 }
-$metadata=& gh release view $tag --repo $repository --json body,url | ConvertFrom-Json
+$metadata=& gh release view $tag --repo $repository --json 'body,url' | ConvertFrom-Json
 if($LASTEXITCODE -ne 0){throw 'No published successful PC build is available yet.'}
 if($Action -eq 'Wait' -and !$metadata.body.Contains($Revision)){throw 'The published APK is for another revision. Check the release notes before downloading.'}
 $folder=Join-Path $repoRoot 'artifacts';New-Item -ItemType Directory -Force $folder | Out-Null
