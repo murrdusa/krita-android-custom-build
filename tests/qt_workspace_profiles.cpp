@@ -115,7 +115,7 @@ int main(int argc,char **argv)
         defaults.append(key);
     }
     for(const QSize size:{QSize(320,700),QSize(800,360),QSize(750,780)}) {
-        QSettings local;const auto id=QString::number(size.width())+QStringLiteral("x")+QString::number(size.height());
+        QSettings local;const QString id=QString::number(size.width())+QStringLiteral("x")+QString::number(size.height());
         applyPreset(local,id,size,twoToolbarPreset());
         local.setValue(group(id)+QStringLiteral("singleLeftToolbarV1"),true);
     }

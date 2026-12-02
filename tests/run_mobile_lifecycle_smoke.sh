@@ -54,11 +54,15 @@ out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_project_preview_cache qt_saved_version_archive; do
     echo "Native Qt lifecycle tests: compiling $name"
-    c++ -std=c++17 -fPIC -O1 -g -DKRITA_MOBILE_QT_TEST -I"$repo" \
+    extra_flags=()
+    if [[ "$name" == qt_toolbar_startup ]]; then
+        extra_flags=(-fsanitize=address -fsanitize-address-use-after-scope -fno-omit-frame-pointer)
+    fi
+    c++ -std=c++17 -fPIC -O1 -g "${extra_flags[@]}" -DKRITA_MOBILE_QT_TEST -I"$repo" \
         "$repo/tests/$name.cpp" -o "$out/$name" \
         $(pkg-config --cflags --libs Qt5Widgets)
     echo "Native Qt lifecycle tests: running $name"
-    QT_QPA_PLATFORM=offscreen "$out/$name"
+    ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=1 QT_QPA_PLATFORM=offscreen "$out/$name"
 done
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
