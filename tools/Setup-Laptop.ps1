@@ -29,5 +29,5 @@ if(!(& git -C $ClonePath config user.name)){& git -C $ClonePath config user.name
 if(!(& git -C $ClonePath config user.email)){& git -C $ClonePath config user.email "$($account.id)+$($account.login)@users.noreply.github.com"}
 Write-Host "Ready: $ClonePath"
 Write-Host 'Edit here, commit on main, then run:'
-Write-Host '.\tools\PC-Build.ps1 -Action Build'
+Write-Host '.\tools\PC-Build.cmd -Action Build'
 Write-Host 'The desktop PC compiles; the laptop downloads the finished APK.'

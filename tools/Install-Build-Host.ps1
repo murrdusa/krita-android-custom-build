@@ -10,7 +10,7 @@ $hostFolder=Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Codex\Krita
 New-Item -ItemType Directory -Force $hostFolder | Out-Null
 $launcher=Join-Path $hostFolder 'Start-Build-Host.ps1'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Start-Build-Host.ps1') -Destination $launcher -Force
-$arguments="-NoProfile -WindowStyle Hidden -File `"$launcher`" -Distro `"$Distro`""
+$arguments="-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$launcher`" -Distro `"$Distro`""
 $action=New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $arguments
 $trigger=New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -Hidden -RestartCount 999 -RestartInterval ([TimeSpan]::FromMinutes(1))

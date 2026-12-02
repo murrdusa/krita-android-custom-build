@@ -27,16 +27,16 @@ chosen with `-ClonePath`.
 Commit deliberate source changes on `main`, then:
 
 ```powershell
-.\tools\PC-Build.ps1 -Action Build
+.\tools\PC-Build.cmd -Action Build
 ```
 
 This pushes the commit, waits for **that exact revision**, and downloads the
 checksum-verified APK into the ignored `artifacts` folder. Other commands:
 
 ```powershell
-.\tools\PC-Build.ps1 -Action Status
-.\tools\PC-Build.ps1 -Action Wait
-.\tools\PC-Build.ps1 -Action Download
+.\tools\PC-Build.cmd -Action Status
+.\tools\PC-Build.cmd -Action Wait
+.\tools\PC-Build.cmd -Action Download
 ```
 
 `Download` retrieves the last successful public PC build. `Wait` requires the
@@ -58,7 +58,7 @@ existing build container if WSL lacks Qt development libraries.
 PC setup/repair, from this repository in Windows PowerShell:
 
 ```powershell
-.\tools\Install-Build-Host.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Install-Build-Host.ps1
 ```
 
 To stop unattended builds, stop/disable the `Krita Android Build Watcher` scheduled
