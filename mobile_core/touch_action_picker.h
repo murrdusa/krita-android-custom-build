@@ -8,6 +8,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QTabBar>
+#include <QSettings>
 
 #include "touch_scroll.h"
 
