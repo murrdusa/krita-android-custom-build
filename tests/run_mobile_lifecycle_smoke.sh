@@ -13,8 +13,7 @@ if ! command -v c++ >/dev/null || ! command -v pkg-config >/dev/null ||
        docker exec "$KRITA_QT_TEST_CONTAINER" pkg-config --exists Qt5Widgets 2>/dev/null; then
         fixture=/home/appimage/persistent/remote-lifecycle-checks
         docker exec "$KRITA_QT_TEST_CONTAINER" mkdir -p "$fixture"
-        docker cp "$repo/mobile_core" "$KRITA_QT_TEST_CONTAINER:$fixture/"
-        docker cp "$repo/tests" "$KRITA_QT_TEST_CONTAINER:$fixture/"
+        tar -C "$repo" -cf - mobile_core tests | docker exec -i "$KRITA_QT_TEST_CONTAINER" tar -xf - -C "$fixture"
         exec docker exec "$KRITA_QT_TEST_CONTAINER" bash "$fixture/tests/run_mobile_lifecycle_smoke.sh" "$fixture/state"
     fi
     echo "Native Qt lifecycle tests: NOT RUN (Qt5Widgets host development libraries unavailable)"
