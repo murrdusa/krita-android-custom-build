@@ -1,0 +1,4 @@
+.build-watcher/
+__pycache__/
+*.pyc
+artifacts/

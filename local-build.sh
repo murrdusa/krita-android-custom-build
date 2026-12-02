@@ -19,6 +19,16 @@ publish_apk() {
     [[ -f "$request_file" ]] || return 0
     local request_id=""
     request_id="$(sed -n 's/^UPLOAD_REQUEST_ID=//p' "$request_file" | head -n 1 | tr -d '\r\n')"
+    # User-authorized continuous laptop builds use a dedicated public tag.
+    if grep -qx 'AUTO_UPLOAD_SUCCESSFUL_BUILDS=1' "$request_file"; then
+        local automatic_tag
+        automatic_tag="$(sed -n 's/^UPLOAD_RELEASE_TAG=//p' "$request_file" | head -n 1 | tr -d '\r\n')"
+        [[ "$automatic_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$ ]] || return 1
+        python3 "$REPO/krita_apk_publisher.py" --output-dir "$OUT" \
+            --revision "$(git -C "$REPO" rev-parse HEAD)" --release-tag "$automatic_tag" \
+            --state-file "$ROOT/persistent/.krita-pc-build-publish.json"
+        return
+    fi
     # Initial value "none" never enables upload. Reject malformed requests.
     [[ "$request_id" =~ ^request-[A-Za-z0-9_-]{8,64}$ ]] || return 0
     # Preview builds publish to a separate GitHub tag. The previously
@@ -59,7 +69,7 @@ publish_apk() {
 }
 die() { echo "ERROR: $*" >&2; exit 1; }
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || die "Invalid KRITA_BUILD_JOBS"
-for p in git python3 docker; do command -v "$p" >/dev/null || die "Missing $p. See LOCAL-BUILD.md"; done
+for p in git python3 docker flock; do command -v "$p" >/dev/null || die "Missing $p. See LOCAL-BUILD.md"; done
 docker info >/dev/null 2>&1 || die "Start Docker Desktop and enable Ubuntu under Resources > WSL Integration."
 [[ -f "$REPO/apply_tablet_refinements.py" ]] || die "Please clone/update the Krita customization repository."
 if [[ "$MODE" == status ]]; then
@@ -67,6 +77,11 @@ if [[ "$MODE" == status ]]; then
     [[ ! -d "$OUT" ]] || find "$OUT" -maxdepth 1 -name '*.apk' -print
     exit 0
 fi
+# All checkouts share one generated source tree and compiler cache.
+mkdir -p "$(dirname "$ROOT")"
+exec 9>"${ROOT}.build.lock"
+say "Waiting for exclusive access to the local Android compiler"
+flock 9
 # The Android cache can legitimately reuse an existing APK when only
 # Qt-only regression sources change. Exercise the native lifecycle
 # smoke tests before that early exit, recording an explicit NOT RUN if
@@ -75,6 +90,9 @@ if [[ "$MODE" == build ]]; then
     # Reporter regression runs without desktop Qt, including on WSL
     # hosts where the native lifecycle suite cannot yet compile.
     python3 "$REPO/tests/test_build_reporter_qt_section.py"
+    if [[ -s "$ROOT/.container_name" ]]; then
+        export KRITA_QT_TEST_CONTAINER="$(head -1 "$ROOT/.container_name" | tr -d '\r\n')"
+    fi
     bash "$REPO/tests/run_mobile_lifecycle_smoke.sh" "$ROOT/persistent"
 fi
 if [[ ! -d "$ROOT/.git" ]]; then

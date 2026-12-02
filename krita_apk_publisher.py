@@ -134,12 +134,14 @@ def main():
     )
     title = "Krita Mobile – experimental window preview" if tag != DEFAULT_TAG \
             else "Krita Android – latest test APK"
+    if tag == "krita-mobile-studio-pc-builds":
+        title = "Krita Mobile Studio – latest successful PC build"
     if release is None:
         result = gh("release", "create", tag,
                     "--repo", REPOSITORY,
                     "--target", revision,
                     "--title", title,
-                    "--notes", notes, timeout=90)
+                    "--notes", notes, *(["--prerelease"] if tag == "krita-mobile-studio-pc-builds" else []), timeout=90)
         if result.returncode:
             print("[APK publish] Failed to create GitHub Release: " +
                   (result.stderr or result.stdout)[-650:], file=sys.stderr)
