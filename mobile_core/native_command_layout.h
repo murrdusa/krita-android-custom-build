@@ -522,7 +522,7 @@ private:
             settings.setValue(MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("showOpacitySlider"),false);
             settings.setValue(mergedKey,true);
         }
-        const auto inlineKey=MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("inlinePerToolbarV1");
+        const QString inlineKey=MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("inlinePerToolbarV1");
         if(!settings.value(inlineKey,false).toBool()){
             if(!hadInline && inlineEnabled()){int best=m_bars.size()>1?1:0;for(int i=best+1;i<m_bars.size();++i)if(m_bars[i].ids.size()>m_bars[best].ids.size())best=i;m_bars[best].extend=true;}
             settings.setValue(inlineKey,true);saveBars();

@@ -15,9 +15,11 @@ if ! command -v c++ >/dev/null || ! command -v pkg-config >/dev/null ||
 fi
 
 # Cache only verified passes. Source/header changes force another run,
-# while docs-only watcher ticks do not recompile five desktop tests.
+# while docs-only watcher ticks do not recompile six desktop tests.
 inputs=(
     "$repo/tests/run_mobile_lifecycle_smoke.sh"
+    "$repo/tests/qt_toolbar_startup.cpp"
+    "$repo"/mobile_core/*.h
     "$repo/tests/qt_native_view_stack.cpp"
     "$repo/tests/qt_native_document_rollback.cpp"
     "$repo/tests/qt_canvas_resume_observer.cpp"
@@ -50,7 +52,7 @@ fi
 
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-for name in qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_project_preview_cache qt_saved_version_archive; do
+for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_project_preview_cache qt_saved_version_archive; do
     echo "Native Qt lifecycle tests: compiling $name"
     c++ -std=c++17 -fPIC -O1 -g -DKRITA_MOBILE_QT_TEST -I"$repo" \
         "$repo/tests/$name.cpp" -o "$out/$name" \
@@ -60,4 +62,4 @@ for name in qt_native_view_stack qt_native_document_rollback qt_canvas_resume_ob
 done
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (5 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS (6 executables; exact source fingerprint $fingerprint)"
