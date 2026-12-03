@@ -42,6 +42,11 @@ public:
         if(!manager || !root)return;
         const QPointer<KisView> selected=qobject_cast<KisView*>(root->currentWidget());
         if(selected)scheduleActivation(manager,root,selected);
+        // Removing Home can expose an already initialized surface. Request
+        // composition even when its initial projection was prepared earlier.
+        const QPointer<QWidget> host=root->window();
+        if(host)host->update();
+        if(host && host->windowHandle())host->windowHandle()->requestUpdate();
     }
 
     static KisView *attach(KisDocument *document,KisViewManager *manager,
@@ -288,7 +293,7 @@ public:
             [root=QPointer<MobileNativeViewStack>(stack),vm=QPointer<KisViewManager>(manager),selected=guarded]() {
                 if(root && vm && selected && root->currentWidget()==selected)
                     scheduleActivation(vm,root,selected);
-            });
+            },initialSurface.data());
         if(!guarded || !guardedDocument || !guardedStack || !guardedManager)
             return abortRegistered();
         stack->setCurrentWidget(view);
@@ -604,12 +609,20 @@ private:
                     MobileCrashReport::checkpoint(QStringLiteral("Populate initial canvas projection"));
                     canvas->refetchDataFromImage();
                     if(!isCurrent() || !canvas || !surface || canvas->canvasWidget()!=surface)return;
+                    // Drain the native cache upload before allowing the first real
+                    // paint. refetchDataFromImage only queues its compressor.
+                    QMetaObject::invokeMethod(canvas.data(),"updateCanvasProjection",Qt::DirectConnection);
+                    if(!isCurrent() || !canvas || !surface || canvas->canvasWidget()!=surface)return;
                     surface->setProperty("_mobileInitialProjectionReady",true);
                     if(!isCurrent() || !canvas || !surface || canvas->canvasWidget()!=surface)return;
-                    MobileCrashReport::checkpoint(QStringLiteral("Initial canvas projection queued"));
+                    MobileCrashReport::checkpoint(QStringLiteral("Initial canvas projection prepared"));
                 }
                 canvas->updateCanvas();
                 if(!isCurrent() || !canvas)return;
+                if(firstProjection) {
+                    QMetaObject::invokeMethod(canvas.data(),"slotDoCanvasUpdate",Qt::DirectConnection);
+                    if(!isCurrent() || !canvas)return;
+                }
                 if(auto *surface=canvas->canvasWidget())surface->update();
                 // update() can synchronously dispatch a surface-lifecycle
                 // callback which removes the root or its current view.

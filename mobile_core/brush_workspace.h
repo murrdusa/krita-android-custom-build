@@ -419,6 +419,37 @@ public:
         return false;
     }
     void activateMode(int slot) { switchMode(slot); }
+    // Prepare the native catalogue while Home is idle, before the first
+    // document/menu competes for the GUI thread. Stop when Home is hidden.
+    static void warmCatalogOnHome(QWidget *home)
+    {
+        if(!home)return;
+        auto *timer=new QTimer(home);
+        timer->setInterval(16);
+        connect(timer,&QTimer::timeout,home,[home=QPointer<QWidget>(home),timer,row=0]() mutable {
+            if(!home || !home->isVisible()) {timer->stop();timer->deleteLater();return;}
+            if(QGuiApplication::applicationState()!=Qt::ApplicationActive)return;
+            auto *source=sharedPresetModel();
+            QElapsedTimer budget;budget.start();
+            while(row<source->rowCount()) {
+                const int current=row++;
+                const QString digest=source->index(current,KisAbstractResourceModel::MD5).data().toString();
+                int flags;
+                if(!source->index(current,KisAbstractResourceModel::Dirty).data().toBool() &&
+                   !MobileBrushCapabilityCache::store().lookup(digest,flags)) {
+                    const auto preset=source->resourceForIndex(source->index(current,0)).dynamicCast<KisPaintOpPreset>();
+                    const auto available=capabilities(preset);
+                    if(preset && preset->valid() && preset->settings())
+                        MobileBrushCapabilityCache::store().insert(digest,available.flags());
+                }
+                if(current<48)source->index(current,KisAbstractResourceModel::Thumbnail).data();
+                if(budget.elapsed()>=4)return;
+            }
+            MobileBrushCapabilityCache::store().flush();
+            timer->stop();timer->deleteLater();
+        });
+        QTimer::singleShot(500,timer,[timer]() {timer->start();});
+    }
     void warmBrushCatalog()
     {
         if(m_catalogWarm)return;
@@ -1132,10 +1163,16 @@ private:
     {
         return m_engine.brushResources();
     }
+    static KisResourceModel *sharedPresetModel()
+    {
+        static QPointer<KisResourceModel> source;
+        if(!source)source=new KisResourceModel(ResourceType::PaintOpPresets,QCoreApplication::instance());
+        return source;
+    }
     KisResourceModel *model()
     {
         if(!m_model) {
-            m_model=new KisResourceModel(ResourceType::PaintOpPresets,this);
+            m_model=sharedPresetModel();
             const auto clear=[this]() {
                 m_presetCapabilities.clear();
             };
@@ -1568,18 +1605,7 @@ private:
         panel->setFocusPolicy(Qt::StrongFocus);
         panel->setObjectName(QStringLiteral("mobilePresetBrowser"));
         panel->setAccessibleName(slot==1?i18n("Eraser presets"):slot==2?i18n("Blend presets"):i18n("Brush presets"));
-        auto *loadingLayout=new QVBoxLayout(panel);
-        auto *loading=new QLabel(i18n("Loading brushes…"),panel);
-        loading->setAlignment(Qt::AlignCenter);loadingLayout->addWidget(loading);
-        panel->anchorTo(opener,QSize(510,650),true);panel->present();
-        MobileTouchScroll::dismissTextInput(panel);panel->setFocus(Qt::OtherFocusReason);
-        QTimer::singleShot(40,panel,[workspace=QPointer<KritaMobileBrushWorkspace>(this),drawer=QPointer<MobileTransientPanel>(panel),view,slot,
-                                   action=QPointer<QAction>(action),opener=QPointer<QWidget>(opener),loading]() {
-            if(!workspace || !drawer || !drawer->isVisible() || !view ||
-               view!=MobileViewIdentityGuard::uniqueActive(workspace->m_engine.openDocuments()))return;
-            delete loading;delete drawer->layout();
-            workspace->populatePresetBrowser(slot,action,opener,drawer);
-        });
+        populatePresetBrowser(slot,action,opener,panel);
     }
 
     void populatePresetBrowser(int slot,QAction *action,QWidget *opener,MobileTransientPanel *panel)

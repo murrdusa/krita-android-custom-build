@@ -2,6 +2,12 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 3 — canvas first frame and first brush browser
+
+- Per-view resume observes the actual paint widget's Show/Resize/LayoutRequest, covering a GL child that becomes drawable after its parent; the new regression exercises delayed child visibility and geometry. First projection preparation drains Krita's native projection cache before releasing the loading paint gate, then flushes the native canvas update. Leaving Home requests host composition even if projection was already prepared.
+- Brush workspaces share one app-owned native preset model. Home prepares model/classification/initial thumbnail data in bounded idle batches, stopping when hidden; document warmup retains the existing MD5 capability cache. The picker builds its final controls directly with existing in-place progress, removing the throwaway loading layout and fixed 40ms delay.
+- Six local lifecycle executables pass, including delayed paint-child show/resize and the QStringBuilder/ASan startup regression. Android compilation/publication pending this commit. No phone is connected yet; first-frame behavior and perceived picker latency still require Fold6 verification.
+
 ## December 2 — Windows laptop editing and unattended PC builds
 
 - User chose local editing on a Windows laptop with compilation on Murrdusa, and explicitly authorized automatic public APK publication. REMOTE-DEVELOPMENT.md and tools/Setup-Laptop.ps1 cover one-time Git/GitHub CLI installation, user-owned GitHub web sign-in and cloning. tools/PC-Build.cmd wraps the PowerShell helper without requiring a global script-policy change; Build pushes committed main, waits for that exact revision, downloads to ignored artifacts/ and verifies the release checksum. Status/Wait/Download are also available. Laptop execution/sign-in remains the user's one-time step; no Android toolchain is needed there.

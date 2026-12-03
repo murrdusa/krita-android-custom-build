@@ -804,6 +804,7 @@ public:
                 guardedHome->showHome();
                 if(!alive || !guardedHome)return;
                 stage("Document Home ready",false);
+                KritaMobileBrushWorkspace::warmCatalogOnHome(guardedHome);
             } else {
                 firstCanvas();
             }

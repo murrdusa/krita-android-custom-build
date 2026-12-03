@@ -49,11 +49,14 @@ class MobileCanvasResumeObserver final : public QObject
 public:
     static MobileCanvasResumeObserver *attach(
         QWidget *window,QWidget *canvasRoot,QObject *owner,
-        std::function<void()> activate)
+        std::function<void()> activate,QWidget *paintSurface=nullptr)
     {
         if(!window || !canvasRoot || !owner || !activate)return nullptr;
         auto *observer=new MobileCanvasResumeObserver(
             window,canvasRoot,owner,std::move(activate));
+        observer->m_paintSurface=paintSurface;
+        if(paintSurface && paintSurface!=window && paintSurface!=canvasRoot)
+            paintSurface->installEventFilter(observer);
         // The view manager may outlive a replaced native canvas root
         // or Android window. Do not retain an observer on its old GL
         // surface until the entire manager finally shuts down.
@@ -98,10 +101,10 @@ protected:
            event->type()==QEvent::Expose) {
             request();
         } else if((watched==m_window.data() ||
-                   watched==m_root.data()) &&
+                   watched==m_root.data() || watched==m_paintSurface.data()) &&
                   (event->type()==QEvent::Show ||
                    event->type()==QEvent::WindowActivate ||
-                   (watched==m_root.data() && (event->type()==QEvent::Resize ||
+                   ((watched==m_root.data() || watched==m_paintSurface.data()) && (event->type()==QEvent::Resize ||
                                               event->type()==QEvent::LayoutRequest)))) {
             request();
         }
@@ -134,6 +137,7 @@ private:
 
     QPointer<QWidget> m_window;
     QPointer<QWidget> m_root;
+    QPointer<QWidget> m_paintSurface;
     QPointer<QWindow> m_surface;
     std::function<void()> m_activate;
     bool m_queued=false;

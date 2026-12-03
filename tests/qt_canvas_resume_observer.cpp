@@ -250,6 +250,23 @@ int main(int argc,char **argv)
         delete newSurface;
     }
 
+    // A GL child can become drawable after the parent already showed.
+    // Its own visibility/geometry events must resume the pending projection.
+    {
+        QWidget host;
+        QWidget root(&host);
+        QWidget paint(&root);
+        paint.hide();host.show();drain();
+        int calls=0;
+        MobileCanvasResumeObserver::attach(&host,&root,&root,[&]() {++calls;},&paint);
+        drain();const int before=calls;
+        paint.show();drain();
+        require(calls>before,"late GL child show did not activate canvas");
+        const int shown=calls;
+        paint.resize(240,180);drain();
+        require(calls>shown,"late GL child resize did not activate canvas");
+    }
+
     qInfo()<<"PASS: native canvas resumes after Android hide/show,"
            <<"skips hidden GL activation and survives deleted roots";
     return 0;
