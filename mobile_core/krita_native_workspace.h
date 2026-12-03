@@ -1329,19 +1329,21 @@ public:
         if(!m_samplePreviewTimer.isActive())m_samplePreviewTimer.start();
     }
 
-    bool activeToolUsesBrushParameters() const
+    bool activeToolUsesBrushParameters(const QString &role) const
     {
         const QString id=m_engine.activeTool().section(QLatin1Char('/'),-1);
         const bool brush=id!=QStringLiteral("KisToolTransform") && !id.contains(QStringLiteral("Select")) &&
             !id.contains(QStringLiteral("Fill")) && !id.contains(QStringLiteral("Crop")) &&
             !id.contains(QStringLiteral("Move")) && !id.contains(QStringLiteral("Reference")) &&
             !id.contains(QStringLiteral("ColorSampler")) && !id.contains(QStringLiteral("Text"));
-        return brush;
+        if(id==QStringLiteral("KisToolGradient") && role==QStringLiteral("size"))return false;
+        if(id==QStringLiteral("KisToolSmartPatch") && role==QStringLiteral("opacity"))return false;
+        return brush && id!=QStringLiteral("KisToolKnife") && id!=QStringLiteral("KisToolMeasure") && id!=QStringLiteral("KisAssistantTool");
     }
     void bindFloatingToolParameters(KritaMobileBrushWorkspace *strip)
     {
         strip->toolParameter=[this](const QString &role,MobileToolParameter &parameter) {
-            if(activeToolUsesBrushParameters())return false;
+            if(activeToolUsesBrushParameters(role))return false;
             parameter.label=role==QStringLiteral("size")?tr("Size"):tr("Opacity");
             if(m_contextToolBar && m_contextToolBar->parameterToolId()==m_engine.activeTool().section(QLatin1Char('/'),-1))
                 m_contextToolBar->inlineParameter(role,parameter);
@@ -1353,8 +1355,8 @@ public:
         if(!m_toolbarLayout)return;
         auto *provider=m_engine.brushResources();if(!provider)return;
         const QString id=m_engine.activeTool().section(QLatin1Char('/'),-1);
-        const bool brush=activeToolUsesBrushParameters();
         for(const auto &role:{QStringLiteral("size"),QStringLiteral("opacity")}) {
+            const bool brush=activeToolUsesBrushParameters(role);
             const bool size=role==QStringLiteral("size");MobileToolParameter parameter;
             if(!brush && m_contextToolBar && m_contextToolBar->parameterToolId()==id && m_contextToolBar->inlineParameter(role,parameter))
                 m_toolbarLayout->configureInlineParameter(role,parameter.label,parameter.unit,parameter.low,parameter.high,parameter.value,parameter.cubic);
@@ -1390,9 +1392,11 @@ public:
                    alive->m_contextToolBar->parameterToolId()==alive->m_engine.activeTool().section(QLatin1Char('/'),-1) &&
                    alive->m_contextToolBar->inlineParameter(role,parameter)) {
                     parameter.write(value,final);
+                    if(!alive)return;
                     if(parameter.unit==QStringLiteral("px") && parameter.label==tr("Liquify size"))alive->showBrushSizePreview(value);
                     alive->syncInlineBrushParameters();return;
                 }
+                if(!alive->activeToolUsesBrushParameters(role))return;
                 if(auto *provider=alive->m_engine.brushResources()) {
                     if(role==QStringLiteral("size")){provider->setSize(value);alive->showBrushSizePreview(value);}
                     else {provider->setOpacity(value);alive->showBrushOpacityPreview(value);}

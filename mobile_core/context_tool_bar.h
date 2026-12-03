@@ -162,6 +162,20 @@ public:
             parameter.label=size?tr("Tolerance"):tr("Grow selection");
             parameter.unit=size?QString():QStringLiteral("px");
         }
+        if(id.startsWith(QStringLiteral("KisToolSelect")) && !name) {
+            name=size?"sliderGrowSelection":"sliderFeather";
+            parameter.label=size?tr("Grow selection"):tr("Feather");parameter.unit=QStringLiteral("px");
+        } else if(id==QStringLiteral("KisToolMove") && size) {
+            name="spinMoveStep";parameter.label=tr("Move step");parameter.unit=QStringLiteral("px");
+        } else if(id==QStringLiteral("KisToolCrop")) {
+            name=size?"intWidth":"intHeight";parameter.label=size?tr("Width"):tr("Height");parameter.unit=QStringLiteral("px");
+        } else if(id==QStringLiteral("KisToolSmartPatch") && !size) {
+            name="accuracySlider";parameter.label=tr("Accuracy");
+        } else if(id==QStringLiteral("KisToolKnife") && size) {
+            for(const char *candidate:{"customGapWidth","thickGapWidth","thinGapWidth"})
+                if(optionAvailable(findOption(candidate))) {name=candidate;break;}
+            parameter.label=tr("Gap width");parameter.unit=QStringLiteral("px");
+        }
         if(!name)return false;
         QWidget *option=findOption(name);
         if(!optionAvailable(option))return false;
