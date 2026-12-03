@@ -6,7 +6,7 @@ The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and sou
 
 - Per-view resume observes the actual paint widget's Show/Resize/LayoutRequest, covering a GL child that becomes drawable after its parent; the new regression exercises delayed child visibility and geometry. First projection preparation drains Krita's native projection cache before releasing the loading paint gate, then flushes the native canvas update. Leaving Home requests host composition even if projection was already prepared.
 - Brush workspaces share one app-owned native preset model. Home prepares model/classification/initial thumbnail data in bounded idle batches, stopping when hidden; document warmup retains the existing MD5 capability cache. The picker builds its final controls directly with existing in-place progress, removing the throwaway loading layout and fixed 40ms delay.
-- Six local lifecycle executables pass, including delayed paint-child show/resize and the QStringBuilder/ASan startup regression. Android compilation/publication pending this commit. No phone is connected yet; first-frame behavior and perceived picker latency still require Fold6 verification.
+- Six local lifecycle executables pass, including delayed paint-child show/resize and the QStringBuilder/ASan startup regression. Local PC Android compilation and public publication succeeded for 36113cc84832343b14bb3dc4785529fc7d1077a1. APK: C:/Users/pokem/Documents/Codex/2026-11-22/cpm/outputs/Krita-Mobile-Studio-36113cc.apk; SHA256 99061a335c08aec8ac12a80f372a5bd203f2b7e95dda096f4b2e6c19986a880c. No phone is connected yet; first-frame behavior and perceived picker latency still require Fold6 verification.
 
 ## December 2 — Windows laptop editing and unattended PC builds
 
