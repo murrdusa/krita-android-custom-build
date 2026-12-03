@@ -13,6 +13,12 @@ int main(int argc,char **argv){
     MobileTouchScroll::configureList(&rows);window.show();window.activateWindow();QTest::qWait(40);
     search.setText("search");search.setFocus();search.selectAll();check(search.hasFocus(),"search focus fixture");
     check(!rows.testAttribute(Qt::WA_InputMethodEnabled)&&!rows.viewport()->testAttribute(Qt::WA_InputMethodEnabled),"list is still exposed as Android text input");
+    rows.setCurrentRow(4);
+    QInputMethodQueryEvent listQuery(Qt::ImEnabled|Qt::ImAnchorPosition|Qt::ImCursorPosition);
+    QApplication::sendEvent(&rows,&listQuery);
+    check(!listQuery.value(Qt::ImEnabled).toBool(),"non-text brush rows accepted Android editing handles");
+    QInputMethodQueryEvent editQuery(Qt::ImEnabled);QApplication::sendEvent(&search,&editQuery);
+    check(editQuery.value(Qt::ImEnabled).toBool(),"real brush search lost text editing support");
     auto *device=QTest::createTouchDevice();auto *viewport=rows.viewport();int clicks=0;QObject::connect(&rows,&QListWidget::itemClicked,&window,[&](){++clicks;});
     const QPoint start(80,240),end(150,100);
     auto stream=QTest::touchEvent(window.windowHandle(),device,false);

@@ -158,7 +158,7 @@ public:
             }
         } else if(id==QStringLiteral("KisToolFill") || id.contains(QStringLiteral("SelectContiguous")) ||
                   id.contains(QStringLiteral("SelectSimilar")) || id==QStringLiteral("KisToolEncloseAndFill")) {
-            name=size?"sliderThreshold":"intGrowSelection";
+            name=size?"sliderThreshold":(id.contains(QStringLiteral("Select"))?"sliderGrowSelection":"sliderGrow");
             parameter.label=size?tr("Tolerance"):tr("Grow selection");
             parameter.unit=size?QString():QStringLiteral("px");
         }
