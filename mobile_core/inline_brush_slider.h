@@ -11,6 +11,8 @@
 class MobileInlineBrushSlider final : public QWidget {
 public:
     MobileInlineBrushSlider(const QString &role,Qt::Orientation orientation,QWidget *parent):QWidget(parent),m_role(role),m_orientation(orientation) {
+        m_label=role==QStringLiteral("size")?tr("Size"):tr("Opacity");
+        m_unit=role==QStringLiteral("size")?QStringLiteral("px"):QStringLiteral("%");m_cubic=role==QStringLiteral("size");
         setObjectName(role==QStringLiteral("size")?QStringLiteral("_mobileInlineSize"):QStringLiteral("_mobileInlineOpacity"));
         setAccessibleName(role==QStringLiteral("size")?tr("Brush size"):tr("Brush opacity"));
         setToolTip(accessibleName());setFocusPolicy(Qt::NoFocus);
@@ -19,6 +21,9 @@ public:
     std::function<void(qreal,bool)> onValueChanged;
     void setRange(qreal low,qreal high) {m_min=low;m_max=qMax(low+0.001,high);setValue(m_value);}
     void setValue(qreal value) {if(m_active)return;m_value=qBound(m_min,value,m_max);update();}
+    void setPresentation(const QString &label,const QString &unit,bool cubic) {
+        m_label=label;m_unit=unit;m_cubic=cubic;setAccessibleName(label);setToolTip(label);update();
+    }
     qreal value() const{return m_value;}
     bool adjusting() const{return m_active;}
     void setOrientation(Qt::Orientation orientation) {m_orientation=orientation;update();}
@@ -29,12 +34,14 @@ protected:
         const QRectF box(0,0,m_orientation==Qt::Vertical?height():width(),m_orientation==Qt::Vertical?width():height());
         painter.setPen(QPen(m_active?QColor("#a8e1fa"):QColor("#9299a5"),1));
         painter.setBrush(QColor(35,44,54,200));painter.drawRoundedRect(box.adjusted(.5,.5,-.5,-.5),3,3);
-        const qreal fraction=std::pow(qBound(qreal(0),(m_value-m_min)/(m_max-m_min),qreal(1)),m_role==QStringLiteral("size")?1.0/3.0:1.0);
+        const qreal fraction=std::pow(qBound(qreal(0),(m_value-m_min)/(m_max-m_min),qreal(1)),m_cubic?1.0/3.0:1.0);
         painter.setPen(Qt::NoPen);painter.setBrush(QColor(92,158,192,110));
         painter.drawRoundedRect(QRectF(2,2,qMax(qreal(0),(box.width()-4)*fraction),box.height()-4),2,2);
         QFont font=painter.font();font.setPixelSize(11);painter.setFont(font);painter.setPen(Qt::white);
-        const QString number=m_role==QStringLiteral("size")?tr("%1 px").arg(m_value,0,'f',m_value<10?1:0):tr("%1%").arg(qRound(m_value*100));
-        const QString text=box.width()<100?number:(m_role==QStringLiteral("size")?tr("Size %1").arg(number):tr("Opacity %1").arg(number));
+        const bool percent=m_unit==QStringLiteral("percent") || (m_unit==QStringLiteral("%") && m_max<=1.0);
+        const qreal displayed=percent?m_value*100:m_value;
+        const QString number=isEnabled()?QStringLiteral("%1%2").arg(displayed,0,'f',m_unit==QStringLiteral("px") && displayed<10?1:0).arg(m_unit==QStringLiteral("percent")?QStringLiteral("%"):m_unit):QString(QChar(0x2014));
+        const QString text=box.width()<100?number:QStringLiteral("%1 %2").arg(m_label,number);
         painter.drawText(box.adjusted(3,0,-3,0),Qt::AlignCenter,painter.fontMetrics().elidedText(text,Qt::ElideRight,qMax(0,int(box.width())-6)));
     }
     bool event(QEvent *event) override {
@@ -69,10 +76,11 @@ private:
         const qreal length=qMax(1,(m_orientation==Qt::Vertical?height():width())-12);
         const qreal position=m_orientation==Qt::Vertical?height()-point.y()-6:point.x()-6;
         const qreal fraction=qBound(qreal(0),position/length,qreal(1));
-        m_value=m_min+(m_max-m_min)*std::pow(fraction,m_role==QStringLiteral("size")?3.0:1.0);
+        m_value=m_min+(m_max-m_min)*std::pow(fraction,m_cubic?3.0:1.0);
         if(final)m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,final);
     }
-    QString m_role;
+    QString m_role,m_label,m_unit;
+    bool m_cubic=false;
     Qt::Orientation m_orientation;
     qreal m_min=0,m_max=1,m_value=0,m_initial=0;
     bool m_active=false;

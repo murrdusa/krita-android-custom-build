@@ -94,6 +94,19 @@ void QAndroidPlatformWindow::lower()""")
             """    // Remove the real window before closing its decoration window,
     // whose callbacks can synchronously dispatch a queued screen redraw.
 """)
+    replace(android / "qandroidinputcontext.cpp",
+            "    int cpos = query.value(Qt::ImCursorPosition).toInt();\n    int anchor = query.value(Qt::ImAnchorPosition).toInt();\n\n    if (cpos == anchor || im->anchorRectangle().isNull()) {",
+            """    // Item views also expose anchor/cursor queries. They are not text
+    // editors: never create Android selection handles for disabled input.
+    if (!query.value(Qt::ImEnabled).toBool()) {
+        m_handleMode = Hidden;
+        QtAndroidInput::updateHandles(Hidden);
+        return;
+    }
+    int cpos = query.value(Qt::ImCursorPosition).toInt();
+    int anchor = query.value(Qt::ImAnchorPosition).toInt();
+
+    if (cpos == anchor || im->anchorRectangle().isNull()) {""")
     environment = os.environ.copy()
     environment["ANDROID_ABI"] = "arm64-v8a"
     environment.setdefault("ANDROID_NDK_ROOT", "/opt/android-tooling/android-ndk-r27d")

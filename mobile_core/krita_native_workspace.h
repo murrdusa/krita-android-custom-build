@@ -1329,10 +1329,38 @@ public:
         if(!m_samplePreviewTimer.isActive())m_samplePreviewTimer.start();
     }
 
+    bool activeToolUsesBrushParameters() const
+    {
+        const QString id=m_engine.activeTool().section(QLatin1Char('/'),-1);
+        const bool brush=id!=QStringLiteral("KisToolTransform") && !id.contains(QStringLiteral("Select")) &&
+            !id.contains(QStringLiteral("Fill")) && !id.contains(QStringLiteral("Crop")) &&
+            !id.contains(QStringLiteral("Move")) && !id.contains(QStringLiteral("Reference")) &&
+            !id.contains(QStringLiteral("ColorSampler")) && !id.contains(QStringLiteral("Text"));
+        return brush;
+    }
+    void bindFloatingToolParameters(KritaMobileBrushWorkspace *strip)
+    {
+        strip->toolParameter=[this](const QString &role,MobileToolParameter &parameter) {
+            if(activeToolUsesBrushParameters())return false;
+            parameter.label=role==QStringLiteral("size")?tr("Size"):tr("Opacity");
+            if(m_contextToolBar && m_contextToolBar->parameterToolId()==m_engine.activeTool().section(QLatin1Char('/'),-1))
+                m_contextToolBar->inlineParameter(role,parameter);
+            return true;
+        };
+    }
     void syncInlineBrushParameters()
     {
-        if(m_toolbarLayout)if(auto *provider=m_engine.brushResources())
-            m_toolbarLayout->syncInlineParameters(provider->size(),provider->opacity(),KisImageConfig(true).maxBrushSize());
+        if(!m_toolbarLayout)return;
+        auto *provider=m_engine.brushResources();if(!provider)return;
+        const QString id=m_engine.activeTool().section(QLatin1Char('/'),-1);
+        const bool brush=activeToolUsesBrushParameters();
+        for(const auto &role:{QStringLiteral("size"),QStringLiteral("opacity")}) {
+            const bool size=role==QStringLiteral("size");MobileToolParameter parameter;
+            if(!brush && m_contextToolBar && m_contextToolBar->parameterToolId()==id && m_contextToolBar->inlineParameter(role,parameter))
+                m_toolbarLayout->configureInlineParameter(role,parameter.label,parameter.unit,parameter.low,parameter.high,parameter.value,parameter.cubic);
+            else m_toolbarLayout->configureInlineParameter(role,size?tr("Size"):tr("Opacity"),size?QStringLiteral("px"):QStringLiteral("%"),
+                size?.01:0,size?KisImageConfig(true).maxBrushSize():1,size?provider->size():provider->opacity(),size,brush);
+        }
     }
     void showBrushOpacityPreview(qreal opacity)
     {
@@ -1355,8 +1383,16 @@ public:
         m_toolbarLayout=layout;
         if(layout) {
             const QPointer<MobileKritaNativeWorkspace> alive(this);
-            layout->onInlineParameter=[alive](const QString &role,qreal value,bool) {
+            layout->onInlineParameter=[alive](const QString &role,qreal value,bool final) {
                 if(!alive || alive->m_canvasLayoutEditing || !alive->m_engine.hasDocument())return;
+                MobileToolParameter parameter;
+                if(alive->m_contextToolBar && alive->m_contextToolBar->isVisible() &&
+                   alive->m_contextToolBar->parameterToolId()==alive->m_engine.activeTool().section(QLatin1Char('/'),-1) &&
+                   alive->m_contextToolBar->inlineParameter(role,parameter)) {
+                    parameter.write(value,final);
+                    if(parameter.unit==QStringLiteral("px") && parameter.label==tr("Liquify size"))alive->showBrushSizePreview(value);
+                    alive->syncInlineBrushParameters();return;
+                }
                 if(auto *provider=alive->m_engine.brushResources()) {
                     if(role==QStringLiteral("size")){provider->setSize(value);alive->showBrushSizePreview(value);}
                     else {provider->setOpacity(value);alive->showBrushOpacityPreview(value);}
@@ -2580,6 +2616,7 @@ private:
         }
         if(!m_contextToolBar) {
             m_contextToolBar=new MobileContextToolBar(canvas,m_optionsAction);
+            m_contextToolBar->onParametersChanged=[this]() {syncInlineBrushParameters();};
             m_contextToolOpener=m_contextToolBar->toolButton();
             m_contextToolBar->returnToPreviousTool=[this]() {closeContextTool();};
             m_contextToolBar->chooseTool=[this](QWidget *opener) {chooseTool(opener);};
@@ -2609,6 +2646,7 @@ private:
         m_contextToolBar->setTool(id,label,options,m_engine,tool);
         if(!self || !m_contextToolBar)return;
         m_contextToolBar->show();
+        syncInlineBrushParameters();
         placeDrawingOverlays();
         m_contextToolBar->raise();
     }
@@ -2669,6 +2707,7 @@ private:
         m_brush=new KritaMobileBrushWorkspace(m_engine,canvas,true);
         m_brush->onSizeAdjusted=[this](qreal size) {showBrushSizePreview(size);};
         m_brush->onOpacityAdjusted=[this](qreal opacity) {showBrushOpacityPreview(opacity);};
+        bindFloatingToolParameters(m_brush);
         m_brush->installEventFilter(this);
         m_brush->warmBrushCatalog();
         return true;
@@ -2688,6 +2727,7 @@ private:
         if(available && m_showOpacity && m_host && m_host->nativeCanvas()) {
             if(!m_opacityStrip) {
                 m_opacityStrip=new KritaMobileBrushWorkspace(m_engine,m_host->nativeCanvas(),true);
+                bindFloatingToolParameters(m_opacityStrip);
                 m_opacityStrip->setSliderVisibility(false,true);
                 m_opacityStrip->onOpacityAdjusted=[this](qreal opacity) {showBrushOpacityPreview(opacity);};
             }

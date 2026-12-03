@@ -214,7 +214,7 @@ public:
             if(m_provider)m_hex->setText(m_provider->fgColor().toQColor().name());
         });
         m_valuesScroll->setWidget(values);
-        addPage(m_valuesScroll,tr("Sliders"));
+
 
         auto *lightingPage=new QWidget(pages);
         auto *lightingLayout=new QVBoxLayout(lightingPage);
@@ -340,6 +340,7 @@ public:
         };
         refreshLighting();
         addPage(lightingPage,tr("Lighting"));
+        addPage(m_valuesScroll,tr("Sliders"));
 
         const auto colors=MobileRecentColors::load(MobileRecentColors::pickerCapacity);
         if(!colors.isEmpty()) {
@@ -360,7 +361,7 @@ public:
     std::function<void()> onPreviewLayoutChanged;
     std::function<void(const QColor &)> onSphereColor;
 
-    void showLighting() {m_tabs->setCurrentIndex(2);}
+    void showLighting() {m_tabs->setCurrentIndex(1);}
 
     void syncLightingBase()
     {
@@ -369,22 +370,30 @@ public:
     }
 
     void addDisplaySettings(const QList<QPointer<QAction>> &actions){
-        auto *scroll=new QScrollArea(m_pages);scroll->setWidgetResizable(true);scroll->setFrameShape(QFrame::NoFrame);
-        MobileTouchScroll::configure(scroll);auto *body=new QWidget(scroll);auto *layout=new QVBoxLayout(body);
-        for(const auto &action:actions)if(action){
-            auto *option=new MobileMenuCheckBox(action->text(),body);option->setChecked(action->isChecked());layout->addWidget(option);
-            connect(option,&QCheckBox::clicked,action,[action](){if(action)action->trigger();});
-            connect(action,&QAction::changed,option,[option,action](){if(action){QSignalBlocker block(option);option->setChecked(action->isChecked());}});
+        for(QWidget *preview:{static_cast<QWidget*>(m_wheel),static_cast<QWidget*>(m_sphere)}) {
+            auto *corner=new QWidget(preview);
+            corner->setObjectName(QStringLiteral("mobileColorDisplayCorner"));
+            auto *grid=new QGridLayout(corner);grid->setContentsMargins(0,0,0,0);grid->setSpacing(0);
+            const QStringList symbols{QString(QChar(0x25c9)),QString(QChar(0x2600)),QString(QChar(0x25a6))};
+            for(int i=0;i<actions.size() && i<3;++i)if(const auto action=actions.at(i)) {
+                auto *option=new QToolButton(corner);option->setCheckable(true);
+                option->setText(symbols.at(i));option->setAccessibleName(action->text());option->setToolTip(action->text());
+                option->setFixedSize(30,30);option->setFocusPolicy(Qt::NoFocus);
+                option->setChecked(action->isChecked());
+                option->setStyleSheet(QStringLiteral("QToolButton{border:1px solid #737985;border-radius:5px;background:#292c34;color:#c4c8d2;}QToolButton:checked{background:#394e62;color:white;}"));
+                grid->addWidget(option,i==2?1:0,i==1?1:0);
+                connect(option,&QToolButton::clicked,action,[action]() {if(action)action->trigger();});
+                connect(action,&QAction::changed,option,[option,action]() {if(action){QSignalBlocker block(option);option->setChecked(action->isChecked());}});
+            }
+            corner->adjustSize();corner->move(0,0);corner->show();corner->raise();
         }
-        layout->addStretch();scroll->setWidget(body);m_pages->addWidget(scroll);m_tabs->addTab(tr("Display"));
     }
     QSize preferredPopupSize() const
     {
         const int chrome=outerRowsHeight()+4;
         switch(m_tabs->currentIndex()) {
-        case 1:return QSize(320,m_valuesScroll->widget()->sizeHint().height()+chrome+10);
-        case 2:return QSize(360,470+chrome);
-        case 3:return QSize(320,300+chrome);
+        case 2:return QSize(320,m_valuesScroll->widget()->sizeHint().height()+chrome+10);
+        case 1:return QSize(360,470+chrome);
         default:return QSize(344,328+chrome);
         }
     }

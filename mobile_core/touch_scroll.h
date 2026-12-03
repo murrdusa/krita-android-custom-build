@@ -37,9 +37,9 @@ namespace MobileTouchScroll
 // List gestures must release Android's previous text cursor/selection handle.
 inline void dismissTextInput(QWidget *target) {
     auto *edit=qobject_cast<QLineEdit*>(QApplication::focusWidget());
-    if(!edit || !target || edit->window()!=target->window() || edit==target || edit->isAncestorOf(target))return;
-    edit->deselect();edit->clearFocus();
-    if(auto *input=QGuiApplication::inputMethod()) {input->reset();input->hide();}
+    if(!target || (edit && (edit==target || edit->isAncestorOf(target))))return;
+    if(edit && edit->window()==target->window()) {edit->deselect();edit->clearFocus();}
+    if(auto *input=QGuiApplication::inputMethod()) {input->reset();input->hide();input->update(Qt::ImQueryAll);}
 }
 // Keep native touch inertia. Android also delivers mouse events from
 // touch and pen, including when the starting widget is a child control.

@@ -3658,6 +3658,20 @@ void KisToolTransform::slotRestartTransform()""","retarget only an untouched Tra
         "m_optionsWidget->setApplyResetDisabled(m_currentArgs.isIdentity());",
         "m_optionsWidget->setApplyResetDisabled(m_currentArgs.isUnchanging());",
         "allow Apply for externally supplied pixels even at identity")
+    transform=one(transform,"        paintToolOutline(&gc, mappedOutline);",
+        """#ifdef Q_OS_ANDROID
+        if (m_currentArgs.mode() == ToolTransformArgs::LIQUIFY) {
+            gc.save();
+            gc.setRenderHint(QPainter::Antialiasing);
+            gc.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            gc.setBrush(Qt::NoBrush);
+            QPen border(QColor(0,0,0,100));border.setCosmetic(true);border.setWidthF(2);
+            gc.setPen(border);gc.drawPath(mappedOutline);
+            border.setColor(QColor(255,255,255,150));border.setWidthF(1);
+            gc.setPen(border);gc.drawPath(mappedOutline);gc.restore();
+        } else
+#endif
+        paintToolOutline(&gc, mappedOutline);""","thin native Liquify radius outline")
     transform_source.write_text(transform,encoding="utf-8")
     node_manager_header=root/"libs/ui/kis_node_manager.h"
     node_manager=one(node_manager_header.read_text(encoding="utf-8"),

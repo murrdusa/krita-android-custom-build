@@ -21,6 +21,7 @@
 #include <QDialogButtonBox>
 #include <QMessageBox>
 #include <QLineEdit>
+#include "tool_parameter.h"
 #include <QListView>
 #include <QTreeWidget>
 #include <QListWidget>
@@ -80,6 +81,7 @@
 class KritaMobileBrushWorkspace final : public QFrame {
 public:
     std::function<void(qreal)> onSizeAdjusted,onOpacityAdjusted;
+    std::function<bool(const QString&,MobileToolParameter&)> toolParameter;
     explicit KritaMobileBrushWorkspace(const MobileEngineBridge &engine,
                                        QWidget *parent,bool slidersOnly=false,
                                        bool toolSettings=false)
@@ -317,6 +319,8 @@ public:
         connect(m_size,QOverload<qreal>::of(&KisDoubleSliderSpinBox::valueChanged),
                 this,[this](qreal size) {
             if(m_syncing)return;
+            MobileToolParameter tool;
+            if(toolParameter && toolParameter(QStringLiteral("size"),tool)) {tool.write(size,false);return;}
             if(auto *provider=resources()) {
                 provider->setSize(size);
                 if(onSizeAdjusted)onSizeAdjusted(size);
@@ -325,6 +329,10 @@ public:
         connect(m_opacity,QOverload<qreal>::of(&KisDoubleSliderSpinBox::valueChanged),
                 this,[this](qreal percent) {
             if(m_syncing)return;
+            MobileToolParameter tool;
+            if(toolParameter && toolParameter(QStringLiteral("opacity"),tool)) {
+                tool.write(tool.unit==QStringLiteral("percent")?percent/100.0:percent,false);return;
+            }
             if(auto *provider=resources()){provider->setOpacity(percent/100.0);if(onOpacityAdjusted)onOpacityAdjusted(percent/100.0);}
         });
         if(auto *provider=resources()) {
@@ -481,8 +489,21 @@ public:
         auto *provider=resources();
         if(!provider)return;
         m_syncing=true;
-        m_size->setValue(provider->size());
-        m_opacity->setValue(provider->opacity()*100.0);
+        for(const auto &role:{QStringLiteral("size"),QStringLiteral("opacity")}) {
+            const bool size=role==QStringLiteral("size");auto *slider=size?m_size:m_opacity;
+            MobileToolParameter tool;
+            if(toolParameter && toolParameter(role,tool)) {
+                const qreal scale=tool.unit==QStringLiteral("percent")?100:1;
+                slider->setEnabled(tool.source && tool.source->isEnabled());
+                slider->setRange(tool.low*scale,tool.high*scale,2);slider->setValue(tool.value*scale);
+                slider->setPrefix(tool.label+QStringLiteral(": "));slider->setSuffix(tool.unit==QStringLiteral("percent")?QStringLiteral("%"):tool.unit);
+                slider->setExponentRatio(tool.cubic?3:1);
+            } else {
+                slider->setEnabled(true);slider->setRange(size?.01:0,size?KisImageConfig(true).maxBrushSize():100,size?2:0);
+                slider->setPrefix(size?i18n("Size: "):i18n("Opacity: "));slider->setSuffix(size?i18n(" px"):QStringLiteral("%"));
+                slider->setExponentRatio(size?3:1);slider->setValue(size?provider->size():provider->opacity()*100.0);
+            }
+        }
         if(m_flow) {
             m_flow->setVisible(supportsFlow(provider->currentPreset()));
             m_flow->setValue(provider->flow()*100.0);

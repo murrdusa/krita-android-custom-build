@@ -57,6 +57,7 @@
 #include <kis_coordinates_converter.h>
 
 #include "engine_bridge.h"
+#include "tool_parameter.h"
 
 class MobileContextToolBar final : public QFrame
 {
@@ -135,6 +136,39 @@ public:
     }
 
     QWidget *toolButton() const {return m_tool;}
+    QString parameterToolId() const {return m_id.section(QLatin1Char('/'),-1);}
+    std::function<void()> onParametersChanged;
+    bool inlineParameter(const QString &role,MobileToolParameter &parameter) const
+    {
+        const bool size=role==QStringLiteral("size");
+        const QString id=m_id.section(QLatin1Char('/'),-1);
+        const char *name=nullptr;
+        if(id==QStringLiteral("KisToolTransform")) {
+            auto *liquify=qobject_cast<QAbstractButton*>(findOption("liquifyButton"));
+            if(liquify && liquify->isChecked()) {
+                name=size?"liquifySizeSlider":"liquifyAmountSlider";
+                parameter.label=size?tr("Liquify size"):tr("Strength");
+                parameter.unit=size?QStringLiteral("px"):QStringLiteral("percent");parameter.cubic=size;
+            } else {
+                auto *free=qobject_cast<QAbstractButton*>(findOption("freeTransformButton"));
+                if(!free || !free->isChecked())return false;
+                name=size?"scaleXBox":"aZBox";
+                parameter.label=size?tr("Width"):tr("Rotation");
+                parameter.unit=size?QStringLiteral("%"):QString(QChar(0x00b0));
+            }
+        } else if(id==QStringLiteral("KisToolFill") || id.contains(QStringLiteral("SelectContiguous")) ||
+                  id.contains(QStringLiteral("SelectSimilar")) || id==QStringLiteral("KisToolEncloseAndFill")) {
+            name=size?"sliderThreshold":"intGrowSelection";
+            parameter.label=size?tr("Tolerance"):tr("Grow selection");
+            parameter.unit=size?QString():QStringLiteral("px");
+        }
+        if(!name)return false;
+        QWidget *option=findOption(name);
+        if(!optionAvailable(option))return false;
+        if(!qobject_cast<QDoubleSpinBox*>(option) && !qobject_cast<QSpinBox*>(option) && !qobject_cast<QSlider*>(option))
+            option=option->findChild<QDoubleSpinBox*>();
+        return parameter.read(option);
+    }
 
     bool activateTransformMode(bool liquify)
     {
@@ -577,6 +611,7 @@ private:
     void refreshControls()
     {
         for(const auto &refresh:m_refresh)refresh();
+        if(onParametersChanged)onParametersChanged();
     }
 
     void addReferenceControls()

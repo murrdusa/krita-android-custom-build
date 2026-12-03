@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 3 — color corner switches, text handles and active tool sliders
+
+- Color tabs are Wheel, Lighting, Sliders. The three existing display actions (floating wheel, floating sphere, wheel recent colors) are direct checked icon switches in the unused top-left preview corner on both circular previews; Workspace Settings remains available.
+- Inline and floating Size/Opacity controls temporarily bind native Liquify Size/Strength, Free Transform Width/Rotation, and available fill/selection Tolerance/Grow options. Labels, units and ranges follow native widgets; unsupported editing tools disable the irrelevant slider. Returning to paint restores the original brush values. No separate transformation/paint state is introduced.
+- Native Liquify cursor paths receive a thin contrasting Android outline. Qt Android input-context preparation now rejects selection handles when ImEnabled is false before both cursor and selection branches, fixing item-view anchor/cursor queries being treated as editable text. Shared list gestures reset stale input-method state even without a focused line edit; actual text editors retain selection support.
+- Three targeted Qt/AddressSanitizer checks passed (native slider binding/brush preservation/lifetime, scroll input focus, wheel and inline toolbar regression). Android build/publication pending. On-phone gestures, outline visibility and visual layout remain unverified.
+
 ## December 3 — canvas first frame and first brush browser
 
 - Per-view resume observes the actual paint widget's Show/Resize/LayoutRequest, covering a GL child that becomes drawable after its parent; the new regression exercises delayed child visibility and geometry. First projection preparation drains Krita's native projection cache before releasing the loading paint gate, then flushes the native canvas update. Leaving Home requests host composition even if projection was already prepared.
