@@ -107,6 +107,14 @@ void QAndroidPlatformWindow::lower()""")
     int anchor = query.value(Qt::ImAnchorPosition).toInt();
 
     if (cpos == anchor || im->anchorRectangle().isNull()) {""")
+    replace(android / "qandroidinputcontext.cpp",
+            "    m_batchEditNestingLevel = 0;\n    m_handleMode = Hidden;",
+            """    m_batchEditNestingLevel = 0;
+    m_handleMode = Hidden;
+    // reset() previously changed only C++ state. Notify Java too, otherwise
+    // an insertion handle from a search field survives a list gesture.
+    m_hideCursorHandleTimer.stop();
+    QtAndroidInput::updateHandles(Hidden);""")
     environment = os.environ.copy()
     environment["ANDROID_ABI"] = "arm64-v8a"
     environment.setdefault("ANDROID_NDK_ROOT", "/opt/android-tooling/android-ndk-r27d")
