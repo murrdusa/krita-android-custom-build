@@ -378,9 +378,21 @@ public:
             for(int i=0;i<actions.size() && i<3;++i)if(const auto action=actions.at(i)) {
                 auto *option=new QToolButton(corner);option->setCheckable(true);
                 option->setText(symbols.at(i));option->setAccessibleName(action->text());option->setToolTip(action->text());
+                if(i==1) {
+                    // Android's UI font does not reliably contain the sun glyph.
+                    QPixmap sun(64,64);sun.fill(Qt::transparent);QPainter painter(&sun);
+                    painter.setRenderHint(QPainter::Antialiasing);painter.setPen(QPen(QColor("#e4e9f0"),3));
+                    painter.setBrush(Qt::NoBrush);painter.drawEllipse(QPointF(32,32),10,10);
+                    for(int ray=0;ray<8;++ray) {
+                        const qreal angle=qDegreesToRadians(qreal(ray*45));
+                        const QPointF direction(qCos(angle),qSin(angle));
+                        painter.drawLine(QPointF(32,32)+direction*16,QPointF(32,32)+direction*25);
+                    }
+                    painter.end();option->setText(QString());option->setIcon(QIcon(sun));option->setIconSize(QSize(22,22));
+                }
                 option->setFixedSize(30,30);option->setFocusPolicy(Qt::NoFocus);
                 option->setChecked(action->isChecked());
-                option->setStyleSheet(QStringLiteral("QToolButton{border:1px solid #737985;border-radius:5px;background:#292c34;color:#c4c8d2;}QToolButton:checked{background:#394e62;color:white;}"));
+                option->setStyleSheet(QStringLiteral("QToolButton{min-height:0;min-width:0;padding:0;border:1px solid #737985;border-radius:5px;background:#292c34;color:#c4c8d2;}QToolButton:checked{background:#394e62;color:white;}"));
                 grid->addWidget(option,i==2?1:0,i==1?1:0);
                 connect(option,&QToolButton::clicked,action,[action]() {if(action)action->trigger();});
                 connect(action,&QAction::changed,option,[option,action]() {if(action){QSignalBlocker block(option);option->setChecked(action->isChecked());}});
