@@ -13,6 +13,8 @@ int main(int argc,char **argv){
     MobileTouchScroll::configureList(&rows);window.show();window.activateWindow();QTest::qWait(40);
     search.setText("search");search.setFocus();search.selectAll();check(search.hasFocus(),"search focus fixture");
     check(!rows.testAttribute(Qt::WA_InputMethodEnabled)&&!rows.viewport()->testAttribute(Qt::WA_InputMethodEnabled),"list is still exposed as Android text input");
+    rows.setEditTriggers(QAbstractItemView::NoEditTriggers);
+    rows.item(4)->setFlags(rows.item(4)->flags()|Qt::ItemIsEditable);
     rows.setCurrentRow(4);
     QInputMethodQueryEvent listQuery(Qt::ImEnabled|Qt::ImAnchorPosition|Qt::ImCursorPosition);
     QApplication::sendEvent(&rows,&listQuery);

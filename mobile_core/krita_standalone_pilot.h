@@ -788,7 +788,9 @@ public:
         }
 
         stage("Showing native Studio window");
-        window->show();
+        // Keep Qt's own window state consistent with Android immersive mode.
+        // Otherwise late native-surface creation explicitly shows system bars.
+        window->showFullScreen();
         window->raise();
         window->suppressNativeStatusChrome();
         QTimer::singleShot(0,window,

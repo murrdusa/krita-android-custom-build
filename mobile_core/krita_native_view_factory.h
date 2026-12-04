@@ -95,7 +95,10 @@ public:
             return abortAttach();
         const QPointer<QWidget> initialSurface=view->canvasBase()?
             view->canvasBase()->canvasWidget():nullptr;
-        if(initialSurface)initialSurface->setProperty("_mobileInitialProjectionReady",false);
+        if(initialSurface) {
+            initialSurface->setProperty("_mobileCanvasInputSurface",true);
+            initialSurface->setProperty("_mobileInitialProjectionReady",false);
+        }
         if(!guarded || !guardedDocument || !guardedManager || !guardedStack)
             return abortAttach();
         // Size the hidden view before Krita initializes its zoom and
@@ -623,7 +626,9 @@ private:
                     QMetaObject::invokeMethod(canvas.data(),"slotDoCanvasUpdate",Qt::DirectConnection);
                     if(!isCurrent() || !canvas)return;
                 }
-                if(auto *surface=canvas->canvasWidget())surface->update();
+                if(auto *surface=canvas->canvasWidget()) {
+                    surface->setProperty("_mobileCanvasInputSurface",true);surface->update();
+                }
                 // update() can synchronously dispatch a surface-lifecycle
                 // callback which removes the root or its current view.
                 if(!isCurrent() || !canvas)return;

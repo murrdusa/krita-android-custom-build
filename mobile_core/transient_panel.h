@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QAction>
 #include <QFrame>
+#include <QElapsedTimer>
 #include <QKeyEvent>
 #include <QPointer>
 #include <QTabletEvent>
@@ -15,6 +16,53 @@
 #include "menu_style.h"
 #include "menu_content.h"
 
+// Survive the dismissed panel until its complete pointer transaction ends.
+// A closing tap must never become the start of a native canvas stroke.
+class MobileCanvasDismissInput final : public QObject {
+public:
+    static MobileCanvasDismissInput *instance() {
+        static QPointer<MobileCanvasDismissInput> guard;
+        if(!guard)guard=new MobileCanvasDismissInput;
+        return guard;
+    }
+    static bool canvasTarget(QWidget *widget) {
+        for(;widget;widget=widget->parentWidget())
+            if(widget->property("_mobileCanvasInputSurface").toBool())return true;
+        return false;
+    }
+    void begin(QWidget *window,QEvent::Type type) {
+        m_window=window;m_touch=type==QEvent::TouchBegin;m_pen=type==QEvent::TabletPress;
+        m_mouse=!m_touch && !m_pen;
+        if(m_touch || m_pen)m_native.restart();else m_native.invalidate();
+    }
+private:
+    MobileCanvasDismissInput():QObject(qApp){qApp->installEventFilter(this);}
+    bool eventFilter(QObject *watched,QEvent *event) override {
+        const auto type=event->type();
+        if(type==QEvent::ApplicationDeactivate) {m_touch=m_pen=m_mouse=false;m_native.invalidate();return false;}
+        if(!m_window)return false;
+        auto *widget=qobject_cast<QWidget*>(watched);
+        if(widget?widget->window()!=m_window:watched!=m_window->windowHandle())return false;
+        bool consume=false;
+        if(m_touch && (type==QEvent::TouchUpdate || type==QEvent::TouchEnd || type==QEvent::TouchCancel)) {
+            consume=true;if(type!=QEvent::TouchUpdate)m_touch=false;
+        } else if(m_pen && (type==QEvent::TabletMove || type==QEvent::TabletRelease)) {
+            consume=true;if(type==QEvent::TabletRelease)m_pen=false;
+        } else if(type==QEvent::MouseButtonPress || type==QEvent::MouseButtonDblClick ||
+                  type==QEvent::MouseMove || type==QEvent::MouseButtonRelease) {
+            auto *mouse=static_cast<QMouseEvent*>(event);
+            const bool nativeDuplicate=m_native.isValid() && m_native.elapsed()<400 &&
+                mouse->source()!=Qt::MouseEventNotSynthesized && canvasTarget(widget);
+            consume=m_mouse || m_touch || m_pen || nativeDuplicate;
+            if(type==QEvent::MouseButtonRelease)m_mouse=false;
+        }
+        if(consume)event->accept();return consume;
+    }
+    QPointer<QWidget> m_window;
+    QElapsedTimer m_native;
+    bool m_touch=false,m_pen=false,m_mouse=false;
+};
+
 class MobileTransientPanel final : public QFrame
 {
 public:
@@ -24,6 +72,7 @@ public:
         setAttribute(Qt::WA_NoMousePropagation);
         setProperty("_mobileMenuPanel",true);
         setStyleSheet(MobileMenuStyle::panel());
+        MobileCanvasDismissInput::instance();
         qApp->installEventFilter(this);
     }
 
@@ -111,6 +160,20 @@ protected:
                 return true;
             }
         }
+        // Android delivers native input to QWindow before QWidget routing.
+        // Resolve that hit now, before the engine can see an outside press.
+        if(!target && watched==window()->windowHandle()) {
+            QPoint global;bool pointer=false;
+            if(type==QEvent::MouseButtonPress || type==QEvent::MouseButtonDblClick) {
+                global=static_cast<QMouseEvent*>(event)->globalPos();pointer=true;
+            } else if(type==QEvent::TabletPress) {
+                global=static_cast<QTabletEvent*>(event)->globalPos();pointer=true;
+            } else if(type==QEvent::TouchBegin) {
+                const auto points=static_cast<QTouchEvent*>(event)->touchPoints();
+                if(!points.isEmpty()) {global=points.first().screenPos().toPoint();pointer=true;}
+            }
+            if(pointer)target=QApplication::widgetAt(global);
+        }
         if(!target || target==this || isAncestorOf(target))return false;
         // Lazy resource loading can show a progress window or tooltip.
         // Dismiss on outside input, independently of background Show events.
@@ -144,7 +207,10 @@ protected:
                 const auto *button=qobject_cast<QToolButton*>(widget);
                 if(m_action && button && button->defaultAction()==m_action)return false;
             }
+            const bool canvas=MobileCanvasDismissInput::canvasTarget(target);
+            if(canvas)MobileCanvasDismissInput::instance()->begin(window(),type);
             close();
+            if(canvas) {event->accept();return true;}
         }
         return false;
     }

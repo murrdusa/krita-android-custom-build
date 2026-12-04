@@ -1747,11 +1747,13 @@ private:
             conversion->hide();
             candidate->clear();
         };
-        const auto updateList=[list,empty,filter]() {
-            const bool hasRows=filter->rowCount()>0;
+        const auto updateList=[list,empty,filter,body]() {
+            const bool hasRows=filter->rowCount()>0,loading=filter->scanning();
             list->setVisible(hasRows);
-            empty->setText(filter->scanning()?i18n("Loading brushes…"):i18n("No matching brushes"));
-            empty->setVisible(!hasRows);
+            empty->setText(loading?(hasRows?i18n("Loading more brushes…"):i18n("Loading brushes…")):i18n("No matching brushes"));
+            body->setStretchFactor(empty,hasRows?0:1);
+            empty->setMaximumHeight(hasRows?28:QWIDGETSIZE_MAX);
+            empty->setVisible(!hasRows || loading);
         };
         filter->onScanProgress=[list,updateList,updateSelected,valid]() {
             if(!valid())return;

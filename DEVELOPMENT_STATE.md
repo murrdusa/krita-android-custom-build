@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 4 — direct phone audit
+
+- Updated the connected Fold6 to the prior compiled 3c7c2e8 layout changes, then used a new disposable canvas. Reproduced visible status/navigation bars after cold Home startup and in canvas. The real host was using show(), so late Qt surface creation called showStatusBar and undid Java immersive flags. Changed the native host to showFullScreen() so Qt and Android agree.
+- Reproduced menu dismissal depositing a pending brush dot (the mark appears when the next stroke flushes rendering). Native canvas surfaces are now marked; transient panels consume an outside canvas press before QWindow dispatch and a shared app-owned input guard consumes its remaining mouse/touch/pen transaction after panel deletion. Tool-button switching still passes through. The guard also rejects duplicate synthesized mouse presses from the dismissed native gesture.
+- Reproduced the teal text handle despite earlier platform fixes. Native preset rows carry ItemIsEditable even with NoEditTriggers, and QAbstractItemView's input-method query ignores WA_InputMethodEnabled. The shared read-only view filter now reports ImEnabled=false and no surrounding/selected text. Existing search edits keep normal input. Reproduced this exact failure locally with editable resource-style flags before fixing it.
+- Partial preset results now keep a compact Loading more brushes status visible until classification finishes. Three targeted Qt/AddressSanitizer tests pass (menu dismissal transaction/deletion/QWindow/touch/synthesis and next-stroke/tool access; resource-style read-only list input plus real text editing; nested menu pages). Added the two document/input regressions to the permanent lifecycle gate, now nine executables. Android compile and final device retest pending this commit.
+
 ## December 3 — snapped controls close visibility gaps
 
 - Shared MobileLayoutReflow in layout_snap.h retains reference snap contacts and packs only affected horizontal/vertical groups toward their original outer edge when a neighbor hides or its footprint changes. All controls keep their current size; unrelated panels and camera cutouts are respected. Runtime geometry is temporary, so showing controls restores the saved arrangement. Saved slots participate even when a hidden panel has not been constructed at startup. Workspace/profile/bounds or editor changes reset the reference snapshot. Applies to floating panels, layers, slider strips, context controls and command toolbars.

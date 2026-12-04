@@ -226,6 +226,7 @@ public:
             if(action)action(index);
         });
         m_viewport->installEventFilter(this);
+        m_view->installEventFilter(this);
     }
 
     void setHoldAction(std::function<void(const QModelIndex &)> action)
@@ -235,9 +236,17 @@ public:
     }
 
 protected:
-    bool eventFilter(QObject *,QEvent *event) override
+    bool eventFilter(QObject *watched,QEvent *event) override
     {
-        if(event==m_replay)return false;
+        // Resource models may advertise editable rows even when the view
+        // disables editing. Qt's query ignores WA_InputMethodEnabled here.
+        if(watched==m_view && event->type()==QEvent::InputMethodQuery &&
+           m_view->editTriggers()==QAbstractItemView::NoEditTriggers) {
+            auto *query=static_cast<QInputMethodQueryEvent*>(event);
+            query->setValue(Qt::ImEnabled,false);query->setValue(Qt::ImCurrentSelection,QString());
+            query->setValue(Qt::ImSurroundingText,QString());event->accept();return true;
+        }
+        if(watched!=m_viewport || event==m_replay)return false;
         switch(event->type()) {
         case QEvent::TabletPress:
         case QEvent::TabletMove:
