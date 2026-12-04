@@ -2991,6 +2991,11 @@ private:
     void compactSnappedPanels(QWidget *canvas,const QRect &bounds)
     {
         if(m_snapBounds!=bounds) {m_snapBounds=bounds;m_snapReferences.clear();}
+        // A panel disabled at launch may not have a QWidget yet. Its saved
+        // slot still links the stack, so it must participate as a hidden item.
+        for(auto it=m_panelPlacements.cbegin();it!=m_panelPlacements.cend();++it)
+            if(!m_snapReferences.contains(it.key()) && it.value().toRectF().isValid())
+                m_snapReferences.insert(it.key(),MobileCanvasLayoutEditor::absolute(it.value().toRectF(),bounds));
         QVector<QPair<QString,QWidget*>> controls;
         for(const auto &entry:editablePanels())if(entry.second)controls.append(entry);
         int toolbar=0;

@@ -17,6 +17,9 @@ int main(int argc,char **argv) {
     stack[1].visible=false;
     layout=MobileLayoutReflow::compact(stack,bounds);
     check(layout[0]==QRect(34,740,160,160),"hidden wheel left a dead gap below sphere");
+    stack[1].current={};
+    layout=MobileLayoutReflow::compact(stack,bounds);
+    check(layout[0]==QRect(34,740,160,160),"saved hidden slot required a constructed widget");
     stack[1].visible=true;stack[1].current=wheel;
     layout=MobileLayoutReflow::compact(stack,bounds);
     check(layout[0]==sphere&&layout[1]==wheel,"restoring history did not restore stack");
