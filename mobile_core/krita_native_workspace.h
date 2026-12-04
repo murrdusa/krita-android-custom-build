@@ -353,6 +353,7 @@ public:
 
     void applyScreenWorkspace(const QString &id,bool portrait)
     {
+        m_snapReferences.clear();
         m_workspaceId=id;
         if(m_host && m_host->nativeCanvas())m_workspaceSize=m_host->nativeCanvas()->size();
         const QString prefix=MobileWorkspaceProfiles::group(id);
@@ -1228,11 +1229,18 @@ public:
 
     void setCanvasLayoutEditing(bool editing)
     {
-        m_canvasLayoutEditing=editing;
         if(editing) {
-            clearToolbarPreview();
-            return;
+            // Editing exposes the real rail without changing its saved collapsed state.
+            syncLayersVisibility();
+            if(m_layers && m_engine.hasDocument()) {
+                m_layers->refreshFromEngine();m_layers->show();
+                if(m_showLayers)m_showLayers->hide();
+                wakePanel(m_layers);placeDrawingOverlays();
+            }
         }
+        m_canvasLayoutEditing=editing;
+        if(editing) {clearToolbarPreview();return;}
+        m_snapReferences.clear();
         if(m_layoutPanelsDirty)saveWorkspacePanels();
         m_layoutPanelsDirty=false;
         syncLayersVisibility();
@@ -1903,6 +1911,13 @@ protected:
             scheduleOverlayPlacement();
         }
         const auto type=event->type();
+        if(!m_canvasLayoutEditing && !m_overlayPlacementInProgress &&
+           (type==QEvent::Show || type==QEvent::Hide || type==QEvent::Resize)) {
+            auto *widget=qobject_cast<QWidget*>(watched);
+            bool panel=widget && widget->property("mobileCommandToolbar").toBool();
+            if(widget)for(const auto &entry:editablePanels())panel|=entry.second==widget;
+            if(panel)scheduleOverlayPlacement();
+        }
         if(m_canvasBackProtected && (type==QEvent::KeyPress || type==QEvent::KeyRelease) &&
            static_cast<QKeyEvent*>(event)->key()==Qt::Key_Back)
             return true;
@@ -2970,6 +2985,42 @@ private:
                     layerAnchor.center().y()<canvasBounds.center().y():
                     layerAnchor.center().x()<canvasBounds.center().x());
         }
+        compactSnappedPanels(canvas,canvasBounds);
+    }
+
+    void compactSnappedPanels(QWidget *canvas,const QRect &bounds)
+    {
+        if(m_snapBounds!=bounds) {m_snapBounds=bounds;m_snapReferences.clear();}
+        QVector<QPair<QString,QWidget*>> controls;
+        for(const auto &entry:editablePanels())if(entry.second)controls.append(entry);
+        int toolbar=0;
+        for(auto *frame:canvas->findChildren<QFrame*>(QString(),Qt::FindDirectChildrenOnly))
+            if(frame->property("mobileCommandToolbar").toBool())
+                controls.append({QStringLiteral("toolbar/%1").arg(toolbar++),frame});
+        QVector<MobileLayoutReflow::Item> items;QVector<QWidget*> widgets;QSet<QString> included;
+        for(const auto &entry:controls) {
+            auto *widget=entry.second;included.insert(entry.first);
+            if(!m_snapReferences.contains(entry.first)) {
+                if(widget->isVisible() && widget->geometry().isValid())
+                    m_snapReferences.insert(entry.first,preferredPanel(widget,bounds,widget->geometry()));
+                else if(hasEditedPlacement(widget))
+                    m_snapReferences.insert(entry.first,preferredPanel(widget,bounds,{}));
+            }
+            const QRect reference=m_snapReferences.value(entry.first);
+            if(!reference.isValid())continue;
+            items.append({reference,widget->geometry(),widget->isVisible()});widgets.append(widget);
+        }
+        // A deleted/rebuilt toolbar still supplies the original snap bridge.
+        for(auto it=m_snapReferences.cbegin();it!=m_snapReferences.cend();++it)if(!included.contains(it.key())) {
+            items.append({it.value(),{},false});widgets.append(nullptr);
+        }
+        auto fixed=MobileNativeCommandLayout::cameraCutouts(canvas);
+        const std::array<QWidget*,3> fixedWidgets{m_showLayers.data(),m_selectionDismiss.data(),m_cloneSourceButton.data()};
+        for(auto *widget:fixedWidgets)
+            if(widget && widget->isVisible())fixed.append(widget->geometry());
+        const auto geometry=MobileLayoutReflow::compact(items,bounds,fixed);
+        for(int i=0;i<widgets.size();++i)if(widgets[i] && items[i].visible && geometry[i].isValid())
+            widgets[i]->move(geometry[i].topLeft());
     }
 
     void raiseOverlays()
@@ -3041,6 +3092,8 @@ private:
     int m_layerCorner=0,m_layerWidth=82,m_layerHeight=100;
     QString m_workspaceId;
     QSize m_workspaceSize;
+    QHash<QString,QRect> m_snapReferences;
+    QRect m_snapBounds;
     bool m_layoutPanelsDirty=false;
     bool m_layersHorizontal=false,m_layersCollapsed=false,m_legacyLayerCorner=false;
     QPointer<QToolButton> m_showLayers;

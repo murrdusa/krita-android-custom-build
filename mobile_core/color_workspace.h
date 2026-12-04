@@ -697,7 +697,7 @@ public:
 
     void setManualWheelPlacement(const QRect &geometry)
     {
-        if(geometry==m_manualWheelPlacement)return;
+        if(geometry==m_manualWheelPlacement && pos()==geometry.topLeft())return;
         m_manualWheelPlacement=geometry;
         updateForViewport();
     }
@@ -807,7 +807,8 @@ private:
             if(m_manualWheelPlacement.isValid()) {
                 const auto manual=m_manualWheelPlacement.intersected(parent->rect());
                 const int historyHeight=history?qBound(18,manual.width()/7,42)+2:0;
-                const int side=qMin(manual.width(),manual.height()-historyHeight);
+                // History changes the footprint, not the selected wheel diameter.
+                const int side=qMin(manual.width(),parent->height()-historyHeight);
                 if(side>0)applyWheelGeometry(
                     QRect(manual.topLeft(),QSize(side,side+historyHeight)),side,history);
                 return;

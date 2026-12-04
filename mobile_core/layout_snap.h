@@ -3,6 +3,7 @@
 #include <QRect>
 #include <QVector>
 #include <climits>
+#include <algorithm>
 
 namespace MobileLayoutSnap
 {
@@ -58,5 +59,72 @@ inline QRect moved(QRect raw,const QRect &bounds,const QVector<QRect> &others,Lo
     if(boundedY!=raw.y())y.active=false;
     raw.moveTo(boundedX,boundedY);
     return raw;
+}
+}
+
+// Repack only genuinely touching/snap-connected controls. Reference rectangles
+// remain unchanged while controls hide/show; current sizes never get scaled.
+namespace MobileLayoutReflow {
+struct Item {QRect reference,current;bool visible=true;};
+inline QVector<QRect> compact(const QVector<Item> &items,const QRect &bounds,const QList<QRect> &fixed={})
+{
+    QVector<QRect> result;for(const auto &item:items)result.append(item.current);
+    if(!bounds.isValid())return result;
+    const auto overlaps=[](int a,int b,int c,int d){return qMin(b,d)>=qMax(a,c);};
+    for(bool vertical:{false,true}) {
+        QVector<int> group(items.size());for(int i=0;i<group.size();++i)group[i]=i;
+        const auto root=[&group](int i){while(group[i]!=i)i=group[i];return i;};
+        for(int i=0;i<items.size();++i)for(int j=i+1;j<items.size();++j) {
+            const QRect a=items[i].reference,b=items[j].reference;
+            if(!a.isValid() || !b.isValid())continue;
+            const bool cross=vertical?overlaps(a.left(),a.right(),b.left(),b.right()):overlaps(a.top(),a.bottom(),b.top(),b.bottom());
+            const int forward=vertical?b.top()-a.bottom()-1:b.left()-a.right()-1;
+            const int backward=vertical?a.top()-b.bottom()-1:a.left()-b.right()-1;
+            if(cross && (qAbs(forward-MobileLayoutSnap::gap)<=3 || qAbs(backward-MobileLayoutSnap::gap)<=3))
+                group[root(j)]=root(i);
+        }
+        for(int g=0;g<items.size();++g)if(root(g)==g) {
+            QRect extent;QVector<int> active;bool affected=false;
+            for(int i=0;i<items.size();++i)if(root(i)==g) {
+                affected|=!items[i].visible || (vertical?items[i].current.height()!=items[i].reference.height():items[i].current.width()!=items[i].reference.width());
+                extent=extent.united(items[i].reference);
+                if(items[i].visible && result[i].isValid())active.append(i);
+            }
+            if(active.isEmpty() || !affected)continue;
+            const int start=vertical?extent.top():extent.left(),end=vertical?extent.bottom():extent.right();
+            const int boundStart=vertical?bounds.top():bounds.left(),boundEnd=vertical?bounds.bottom():bounds.right();
+            const bool forward=boundEnd-end<=start-boundStart;
+            std::stable_sort(active.begin(),active.end(),[&](int a,int b){
+                const auto ar=items[a].reference,br=items[b].reference;
+                return forward?(vertical?ar.bottom()>br.bottom():ar.right()>br.right()):
+                               (vertical?ar.top()<br.top():ar.left()<br.left());
+            });
+            QVector<int> placed;
+            for(int index:active) {
+                const QRect current=result[index];
+                int edge=forward?qMin(end,boundEnd):qMax(start,boundStart);
+                QList<QRect> blockers=fixed;
+                for(int j=0;j<items.size();++j)if(j!=index && items[j].visible && result[j].isValid() &&
+                    (root(j)!=g || placed.contains(j)))blockers.append(result[j]);
+                const int center=vertical?current.center().y():current.center().x();
+                for(const auto &block:blockers) {
+                    const bool cross=vertical?overlaps(current.left(),current.right(),block.left(),block.right()):
+                                              overlaps(current.top(),current.bottom(),block.top(),block.bottom());
+                    if(!cross)continue;
+                    const int middle=vertical?block.center().y():block.center().x();
+                    if(forward && middle>=center)edge=qMin(edge,(vertical?block.top():block.left())-MobileLayoutSnap::gap-1);
+                    else if(!forward && middle<=center)edge=qMax(edge,(vertical?block.bottom():block.right())+MobileLayoutSnap::gap+1);
+                }
+                QRect candidate=current;
+                if(vertical) {if(forward)candidate.moveBottom(edge);else candidate.moveTop(edge);}
+                else {if(forward)candidate.moveRight(edge);else candidate.moveLeft(edge);}
+                bool clear=bounds.contains(candidate);
+                for(const auto &block:blockers)if(candidate.intersects(block)) {clear=false;break;}
+                if(clear)result[index]=candidate;
+                placed.append(index);
+            }
+        }
+    }
+    return result;
 }
 }
