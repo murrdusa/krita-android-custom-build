@@ -112,6 +112,11 @@ def main(root):
 
     private static final String TAG = "krita.MainActivity";""",
         "MainActivity raw touch trampoline")
+    # Share the existing dispatcher with optional Mobile Studio contact tracking.
+    if "private StudioPenActivity studioPenActivity;" in s:
+        s=replace_once(s,"    public boolean dispatchTouchEvent(MotionEvent event) {",
+            "    public boolean dispatchTouchEvent(MotionEvent event) {\n        if (studioPenActivity != null && event != null) studioPenActivity.onTouch(event);",
+            "share pen-contact observation with raw finger dispatch")
     activity.write_text(s,encoding="utf-8")
 
     s=ko.read_text(encoding="utf-8")

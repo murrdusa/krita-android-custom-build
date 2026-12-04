@@ -2286,11 +2286,6 @@ install(FILES org.kde.krita.desktop''',
             ? activity.studioPenActivity.lastUse() : 0;
     }
 
-    @Override
-    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
-        if (studioPenActivity != null) studioPenActivity.onTouch(event);
-        return super.dispatchTouchEvent(event);
-    }
 
     private final Runnable studioRestoreFullscreen = () -> {""",
         "record pen contact without changing event delivery")

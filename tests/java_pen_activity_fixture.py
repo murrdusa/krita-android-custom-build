@@ -50,3 +50,9 @@ public class StudioPenActivityTest {
 for name,body in files.items():
  p=out/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(body)
 shutil.copyfile(root/'mobile_core/StudioPenActivity.java',out/'org/krita/android/StudioPenActivity.java')
+
+# Optional whole-pipeline check: the raw-finger patch owns the single dispatcher.
+if len(sys.argv)>2:
+ activity=Path(sys.argv[2]).read_text()
+ assert activity.count('boolean dispatchTouchEvent(')==1, 'duplicate Android dispatcher'
+ assert 'if (studioPenActivity != null && event != null) studioPenActivity.onTouch(event);' in activity
