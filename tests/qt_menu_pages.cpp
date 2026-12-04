@@ -58,5 +58,26 @@ int main(int argc,char **argv) {
         QTimer::singleShot(0,&donor,[&](){delete doomed.data();});
         require(MobileMenuPage::exec(donor,{doomed,nullptr,[]{},{}})==QDialog::Rejected,"host destruction stranded settings page");
     }
-    qInfo("PASS: anchored settings pages, nested Back, edit preservation, outside/host dismissal and persistent live menu toggles");
+    {
+        host.resize(600,700);
+        QMenu source("Commands");auto *action=source.addAction("Short command");
+        action->setProperty("mobileKeepMenuOpen",true);
+        mobileShowMenu(&host,&anchor,&source);settle();auto *panel=page(host);
+        auto *list=panel->findChild<QListWidget*>();auto *row=list->item(1);
+        const int compact=row->sizeHint().height();
+        action->setText("A much longer native command that needs several readable lines when the phone window is narrow");
+        action->setEnabled(false);settle();
+        require(!(row->flags()&Qt::ItemIsEnabled),"live menu did not reflect disabled command");
+        require(row->sizeHint().height()>compact,"changed command text retained its short row height");
+        const int wide=row->sizeHint().height();host.resize(210,700);settle();settle();
+        require(row->sizeHint().height()>wide,"narrow window did not reflow wrapped menu rows");
+        require(list->horizontalScrollBar()->maximum()==0,"wrapped menu introduced horizontal scrolling");
+        action->setVisible(false);settle();require(row->isHidden(),"hidden native command stayed in open menu");
+        action->setVisible(true);action->setEnabled(true);action->setText("Short command");settle();
+        require(!row->isHidden() && (row->flags()&Qt::ItemIsEnabled),"command did not return to live menu");
+        require(row->sizeHint().height()==compact,"short command retained excessive wrapped height");
+        delete action;settle();require(row->isHidden(),"deleted command stayed in live menu");
+        panel->close();settle();host.resize(600,700);
+    }
+    qInfo("PASS: anchored settings pages, nested Back, edit preservation, outside/host dismissal persistent live menu states and responsive wrapped command rows");
 }

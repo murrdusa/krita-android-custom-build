@@ -2,6 +2,11 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 4 — live command menu reliability
+
+- Independent audit reproduced open native-command menus retaining enabled-looking or hidden/deleted actions and keeping short row heights after labels changed. Shared action lists now refresh enabled/visible/icon state and hide destroyed actions; callbacks still recheck the actual action before triggering.
+- Wrapped action rows now measure their real viewport and font on text/icon/font/width changes, so fold/split-screen narrowing increases row height instead of clipping command text. No horizontal scrolling added; existing anchors, Back, tap/swipe and canvas-dismiss guards retained.
+- Extended the actual menu-page regression to exercise changed labels, disable/hide/show/delete, short-row restoration, narrower windows and zero horizontal scroll. It fails on the old code and passes with this fix. Added it to the existing PC lifecycle gate (ten executables). Android compilation pending. Phone audit used a blank disposable canvas; workspace controls were reachable and the first brush browser had populated rows immediately in this session. No real pen contact simulated.
 ## December 4 — quiet last pen use
 
 - Added one local last-contact timestamp from Android stylus/eraser touch events before Qt dispatch. Finger input, hover and button-only events are ignored; normal input delivery is unchanged. First contact persists immediately, further writes are throttled to 30 seconds while drawing, and leaving the app flushes the latest contact asynchronously. No coordinates, history or uploads.

@@ -103,6 +103,7 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
     }
     if(!list->count()) {panel->deleteLater();return nullptr;}
     MobileTouchScroll::configureList(list);
+    new MobileMenuContent::ActionRows(list);
     layout->addWidget(list);
     const QPointer<QObject> alive=receiver;
     QObject::connect(list,&QListWidget::itemClicked,panel,[panel,alive,picked,keepOpen](QListWidgetItem *item) {
@@ -201,12 +202,18 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
             for(int i=0;i<list->count();++i) {
                 auto *row=list->item(i);const int index=row->data(Qt::UserRole).toInt();
                 if(!row->data(Qt::UserRole).isValid() || index<0)continue;
-                const auto action=actions.value(index);if(!action)continue;
+                const auto action=actions.value(index);
+                row->setHidden(!action || !action->isVisible());
+                if(!action)continue;
+                row->setFlags(action->isEnabled()?Qt::ItemIsEnabled|Qt::ItemIsSelectable:Qt::NoItemFlags);
+                row->setIcon(action->icon());
                 row->setText((action->isCheckable() && action->isChecked()?QStringLiteral("✓  "):QString())+
                     QString(action->text()).remove(QLatin1Char('&'))+(action->menu()?QStringLiteral("  ›"):QString()));
             }
         };
-        for(const auto &action:actions)if(action)
+        for(const auto &action:actions)if(action) {
             QObject::connect(action,&QAction::changed,panel,&MobileTransientPanel::requestRefresh);
+            QObject::connect(action,&QObject::destroyed,panel,&MobileTransientPanel::requestRefresh);
+        }
     }
 }
