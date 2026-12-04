@@ -7,6 +7,12 @@ out=Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
 start=activity.index('    public void setFullScreenOnUiThread(boolean fullScreen)')
 end=activity.index('    private void trySetFullScreen(boolean fullScreen)',start)
 methods=activity[start:end]
+# Pen dispatch is covered separately; keep this fixture scoped to fullscreen.
+pen_start=methods.find('    private StudioPenActivity studioPenActivity;')
+if pen_start>=0:
+    pen_end=methods.index('    private final Runnable studioRestoreFullscreen',pen_start)
+    methods=methods[:pen_start]+methods[pen_end:]
+
 code=r'''
 import java.util.*;
 class BaseActivity {public void onResume(){}public void onWindowFocusChanged(boolean focus){}}

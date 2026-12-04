@@ -35,6 +35,8 @@
 #include <QDockWidget>
 #include <QEvent>
 #include <QElapsedTimer>
+#include <QDateTime>
+#include <QLocale>
 #include <QGraphicsOpacityEffect>
 #include <QPropertyAnimation>
 #include <array>
@@ -889,6 +891,20 @@ public:
             auto *pages=new QStackedWidget(&dialog);pages->addWidget(scroll);outer->addWidget(pages,1);
             connect(tabs,&QTabBar::currentChanged,pages,&QStackedWidget::setCurrentIndex);
             QSettings settings;
+
+            auto *lastPenUse=new QLabel(body);
+            lastPenUse->setObjectName(QStringLiteral("mobileLastPenUse"));
+            lastPenUse->setWordWrap(true);
+            lastPenUse->setStyleSheet(QStringLiteral("font-size:12px;color:#b7bdc8;"));
+            const auto updateLastPenUse=[lastPenUse]() {
+                const jlong millis=QAndroidJniObject::callStaticMethod<jlong>(
+                    "org/krita/android/MainActivity","studioLastPenUse","()J");
+                const QString time=millis>0?QLocale().toString(QDateTime::fromMSecsSinceEpoch(millis).toLocalTime(),QLocale::ShortFormat):tr("Not recorded yet");
+                lastPenUse->setText(tr("Last pen use: %1\nPen contact in this app only; hover isn't counted.").arg(time));
+            };
+            updateLastPenUse();form->addRow(lastPenUse);
+            auto *penTimeRefresh=new QTimer(&dialog);penTimeRefresh->setInterval(2000);
+            connect(penTimeRefresh,&QTimer::timeout,&dialog,updateLastPenUse);penTimeRefresh->start();
 
             auto *penMaximum=new MobileTouchSlider(body);
             penMaximum->setObjectName(QStringLiteral("mobilePenPressureMaximum"));

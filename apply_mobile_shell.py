@@ -2271,6 +2271,35 @@ install(FILES org.kde.krita.desktop''',
             if (protectCanvasBack) return true;
             if (!JNIWrappers.hasMainWindowLoaded()) {''',
         "Consume legacy Android Back while canvas protection is active")
+    # Observe Android tool types before Qt or menu filters consume input.
+    pen_activity=root/"packaging/android/apk/src/org/krita/android/StudioPenActivity.java"
+    pen_activity.write_text((own/"mobile_core/StudioPenActivity.java").read_text(encoding="utf-8"),encoding="utf-8")
+    activity=one(activity,"        tabletPermissionActivity = this;",
+        "        tabletPermissionActivity = this;\n        studioPenActivity = new StudioPenActivity(this);",
+        "load the last local pen-contact timestamp")
+    activity=one(activity,"    private final Runnable studioRestoreFullscreen = () -> {",
+        """    private StudioPenActivity studioPenActivity;
+
+    public static long studioLastPenUse() {
+        MainActivity activity = tabletPermissionActivity;
+        return activity != null && activity.studioPenActivity != null
+            ? activity.studioPenActivity.lastUse() : 0;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (studioPenActivity != null) studioPenActivity.onTouch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    private final Runnable studioRestoreFullscreen = () -> {""",
+        "record pen contact without changing event delivery")
+    activity=one(activity,"""        cancelStudioVolume();
+        getWindow().getDecorView().removeCallbacks(studioRestoreFullscreen);""",
+        """        if (studioPenActivity != null) studioPenActivity.flush();
+        cancelStudioVolume();
+        getWindow().getDecorView().removeCallbacks(studioRestoreFullscreen);""",
+        "persist the latest pen contact when leaving the app")
     activity=one(activity,
         "    public boolean isInFullScreen() {",
         '''    public static void studioEnsureFullscreen() {

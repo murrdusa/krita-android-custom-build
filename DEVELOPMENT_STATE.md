@@ -2,6 +2,11 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 4 — quiet last pen use
+
+- Added one local last-contact timestamp from Android stylus/eraser touch events before Qt dispatch. Finger input, hover and button-only events are ignored; normal input delivery is unchanged. First contact persists immediately, further writes are throttled to 30 seconds while drawing, and leaving the app flushes the latest contact asynchronously. No coordinates, history or uploads.
+- Small readout in Main → Touch, Pressure & Buttons → Touch & pen, refreshed while that page is open. Shows local date/time and explicitly scopes the record to this app. Existing installs start with Not recorded yet until actual pen contact; no historical activity is inferred.
+- Isolated Java regression passes in the existing PC compiler container: filtering, mixed pointers, eraser, write throttling, background flush and restart retention. Android compilation pending for this source update. Fullscreen fixture excludes the unrelated pen dispatch block and retains its existing scope.
 ## December 4 — direct phone audit
 
 - Updated the connected Fold6 to the prior compiled 3c7c2e8 layout changes, then used a new disposable canvas. Reproduced visible status/navigation bars after cold Home startup and in canvas. The real host was using show(), so late Qt surface creation called showStatusBar and undid Java immersive flags. Changed the native host to showFullScreen() so Qt and Android agree.
