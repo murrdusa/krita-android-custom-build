@@ -387,6 +387,7 @@ private:
         bool colorHistory=true;
         bool settingsBeforeCommands=false;
         bool extend=false;
+        bool fillWidth=false;
     };
 
     MobileNativeCommandLayout(QWidget *canvas,const Commands &commands,
@@ -441,7 +442,7 @@ private:
         bool hadInline=false;for(const auto &value:settings.value(settingsKey()).toList())if(value.toMap().contains(QStringLiteral("extend")))hadInline=true;
         if(!settings.contains(settingsKey()) && !settings.contains(
             MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("primaryToolbarCommands"))) {
-            const auto factory=MobileWorkspaceProfiles::singleToolbarPreset().value(QStringLiteral("layout")).toMap();
+            const auto factory=MobileWorkspaceProfiles::narrowPhone(m_profileSize)?MobileWorkspaceProfiles::phonePortraitLayout(m_profileSize):MobileWorkspaceProfiles::singleToolbarPreset().value(QStringLiteral("layout")).toMap();
             for(auto it=factory.cbegin();it!=factory.cend();++it)
                 settings.setValue(MobileWorkspaceProfiles::group(m_profile)+it.key(),it.value());
             MobileWorkspaceProfiles::remember(settings,m_profile,m_profileSize);
@@ -471,6 +472,7 @@ private:
                     settings.value(QStringLiteral("MobileStudio/toolbarColorHistory"),true)).toBool();
                 bar.settingsBeforeCommands=data.value(QStringLiteral("settingsBeforeCommands"),false).toBool();
                 bar.extend=data.value(QStringLiteral("extend"),false).toBool();
+                bar.fillWidth=data.value(QStringLiteral("fillWidth"),false).toBool();
                 bar.placement=data.value(QStringLiteral("placement")).toRectF();
                 m_bars.append(bar);
             }
@@ -583,6 +585,7 @@ private:
                 {QStringLiteral("colorHistory"),bar.colorHistory},
                 {QStringLiteral("settingsBeforeCommands"),bar.settingsBeforeCommands},
                 {QStringLiteral("extend"),bar.extend},
+                {QStringLiteral("fillWidth"),bar.fillWidth},
                 {QStringLiteral("homeOpacity"),bar.homeOpacity}
             };
             values.append(value);
@@ -928,7 +931,7 @@ private:
         } else {
             const int available=mainVertical?bounds.height():bounds.width();
             const int breadth=main.target+2+(history?historyThickness:0);
-            const int length=m_bars.first().extend?available:qMin(pinned+stripLength+4,available);
+            const int length=(main.extend || main.fillWidth)?available:qMin(pinned+stripLength+4,available);
             const int offset=(available-length)*main.alignment/2;
             const int x=mainVertical?(main.edge==Left?bounds.left():bounds.right()-breadth+1):
                                      bounds.left()+offset;
@@ -999,7 +1002,7 @@ private:
                 frame->setVisible(fits);
                 if(!fits)continue;
 
-                const int length=extended?available:qMin(available,extent+2);
+                const int length=(extended || spec.fillWidth)?available:qMin(available,extent+2);
                 const int offset=(available-length)*spec.alignment/2;
                 const int x=vertical?(edge==Left?usable.left():usable.right()-breadth+1):
                                      usable.left()+offset;

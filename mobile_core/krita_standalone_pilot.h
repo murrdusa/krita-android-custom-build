@@ -255,9 +255,9 @@ public:
         QObject::connect(colorAction,&QAction::triggered,window,
                          [workspace]() {workspace->toggleColor();});
         QObject::connect(colorWheelAction,&QAction::triggered,workspace,
-                         [workspace,colorWheelAction]() {workspace->toggleStandaloneColorWheel();colorWheelAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool());});
+                         [workspace,colorWheelAction]() {workspace->toggleStandaloneColorWheel();colorWheelAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showColorWheel"));});
         QObject::connect(lightingSphereAction,&QAction::triggered,workspace,
-                         [workspace,lightingSphereAction]() {workspace->toggleLightingSphere();lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());});
+                         [workspace,lightingSphereAction]() {workspace->toggleLightingSphere();lightingSphereAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showLightingSphere"));});
         QObject::connect(toolsAction,&QAction::triggered,window,
                          [workspace]() {workspace->chooseTool();});
         QObject::connect(optionsAction,&QAction::triggered,window,
@@ -497,16 +497,16 @@ public:
         for(auto *action:{colorWheelAction,lightingSphereAction}) {
             action->setCheckable(true);action->setProperty("mobileKeepMenuOpen",true);
         }
-        QObject::connect(preferences,&QMenu::aboutToShow,workspace,[colorWheelAction,lightingSphereAction]() {
-            colorWheelAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool());
-            lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());
+        QObject::connect(preferences,&QMenu::aboutToShow,workspace,[workspace,colorWheelAction,lightingSphereAction]() {
+            colorWheelAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showColorWheel"));
+            lightingSphereAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showLightingSphere"));
         });
         preferences->addActions({settingsAction,inputAction,keyboardAction});
         auto *wheelHistory=new QAction(QObject::tr("Show recent colors below floating wheel"),preferences);
         workspace->bindWheelHistory(wheelHistory);
         wheelHistory->setProperty("mobileKeepMenuOpen",true);
-        colorWheelAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool());
-        lightingSphereAction->setChecked(QSettings().value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool());
+        colorWheelAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showColorWheel"));
+        lightingSphereAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showLightingSphere"));
         workspace->bindFloatingColorActions(colorWheelAction,lightingSphereAction,wheelHistory);
         preferences->addAction(presetsAction);
         for(auto *action:{viewMenu->menuAction(),selectionMenu->menuAction(),drawingMenu->menuAction(),

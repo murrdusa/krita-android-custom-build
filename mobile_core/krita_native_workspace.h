@@ -563,6 +563,10 @@ public:
         syncContextToolBar();
     }
 
+    bool floatingColorEnabled(const char *key) const {
+        return QSettings().value(QString::fromLatin1(key),!MobileWorkspaceProfiles::narrowPhone(m_workspaceSize)).toBool();
+    }
+
     void toggleLightingSphere()
     {
         auto *canvas=m_host?m_host->nativeCanvas():nullptr;
@@ -2485,14 +2489,14 @@ private:
     {
         if(!m_host || !m_engine.hasDocument() || m_canvasOnly)return;
         const QSettings settings;
-        if(settings.value(QStringLiteral("MobileStudio/showColorWheel"),true).toBool()) {
+        if(floatingColorEnabled("MobileStudio/showColorWheel")) {
             if(ensureColorPanel() && !m_color->isVisible()) {
                 m_color->refresh();
                 m_color->show();
                 m_color->raise();
             }
         } else if(m_color)m_color->hide();
-        if(settings.value(QStringLiteral("MobileStudio/showLightingSphere"),true).toBool()) {
+        if(floatingColorEnabled("MobileStudio/showLightingSphere")) {
             if(ensureLightingSphere() && !m_sphere->isVisible()) {
                 m_lighting.apply(m_sphere);
                 m_sphere->show();

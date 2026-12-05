@@ -7,6 +7,12 @@
 
 namespace MobileWorkspaceProfiles
 {
+// Logical pixels: exclude unfolded Fold screens and portrait tablets.
+inline bool narrowPhone(const QSize &size)
+{
+    return size.width()>0 && size.width()<600 && size.height()*100>=size.width()*155;
+}
+
 inline bool portraitDefault(const QSize &size,bool previous)
 {
     return size.width()>0 && size.height()*100>size.width()*(previous?112:122);
@@ -210,6 +216,35 @@ inline QVariantMap singleToolbarPreset()
     bar.insert(QStringLiteral("edge"),2);bar.insert(QStringLiteral("settingsBeforeCommands"),true);
     layout.insert(QStringLiteral("toolbars"),QVariantList{bar});layout.insert(QStringLiteral("showSizeSlider"),false);layout.insert(QStringLiteral("showOpacitySlider"),false);
     preset.insert(QStringLiteral("layout"),layout);return preset;
+}
+
+// Compact phone default; extra rows are explicit toolbars and remain editable.
+inline QVariantMap phonePortraitLayout(const QSize &size)
+{
+    QVariantList bars;
+    const auto row=[](const QString &name,const QStringList &ids,bool sliders){
+        return QVariantMap{{QStringLiteral("name"),name},{QStringLiteral("commands"),ids},
+            {QStringLiteral("edge"),0},{QStringLiteral("fillWidth"),true},
+            {QStringLiteral("extend"),sliders},{QStringLiteral("colorHistory"),false},
+            {QStringLiteral("settingsBeforeCommands"),true}};
+    };
+    QStringList tools{QStringLiteral("paint"),QStringLiteral("erase"),QStringLiteral("blend"),QStringLiteral("tools"),QStringLiteral("layers")};
+    const int first=qBound(1,(size.width()-6)/40-2,tools.size());
+    bars.append(row(QObject::tr("Phone tools"),tools.mid(0,first),false));
+    QStringList rest=tools.mid(first);rest<<QStringLiteral("color")<<QStringLiteral("tool-settings");
+    const int sliderCommands=qMax(1,(size.width()/2-6)/40);
+    while(rest.size()>sliderCommands){
+        const int count=qMin(qMax(1,(size.width()-6)/40),rest.size()-sliderCommands);
+        bars.append(row(QObject::tr("More phone tools"),rest.mid(0,count),false));rest=rest.mid(count);
+    }
+    bars.append(row(QObject::tr("Color and brush controls"),rest,true));
+    QVariantMap layout{{QStringLiteral("toolbars"),bars},{QStringLiteral("layersHorizontal"),true},
+        {QStringLiteral("layersCollapsed"),true},{QStringLiteral("showSizeSlider"),false},
+        {QStringLiteral("showOpacitySlider"),false}};
+    // These older migrations add commands or merge bars; this preset supersedes them.
+    for(const auto *key:{"topBarNavigationV1","selectionToolbarV1","compactToolbarV1","singleLeftToolbarV1","inlinePerToolbarV1"})
+        layout.insert(QString::fromLatin1(key),true);
+    return layout;
 }
 
 inline void applyPreset(QSettings &settings,const QString &screen,const QSize &size,
