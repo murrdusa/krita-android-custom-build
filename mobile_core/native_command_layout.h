@@ -383,6 +383,9 @@ protected:
     }
 
 private:
+#ifdef KRITA_MOBILE_QT_TEST
+    friend struct MobileCommandLayoutTestAccess;
+#endif
     enum Edge {Top,Bottom,Left,Right};
     struct Bar {
         QString name;

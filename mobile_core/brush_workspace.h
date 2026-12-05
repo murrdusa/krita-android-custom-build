@@ -1695,7 +1695,7 @@ private:
         for(int target=0;target<order.size();++target)for(int row=target;row<categories->count();++row)
             if(categoryKey(categories->item(row))==order[target]) {categories->insertItem(target,categories->takeItem(row));break;}
         initialCategory=0;
-        for(int row=0;row<categories->count();++row)if(categoryKey(categories->item(row))==saved)initialCategory=row;
+        for(int row=0;row<categories->count();++row)if(saved.isEmpty()?categories->item(row)->data(Qt::UserRole).toInt()==-1:categoryKey(categories->item(row))==saved)initialCategory=row;
         categories->setCurrentRow(initialCategory);
 
         auto *body=new QVBoxLayout;

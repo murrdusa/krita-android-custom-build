@@ -6,6 +6,7 @@
 #include <QTest>
 #include "mobile_core/native_command_layout.h"
 #include "mobile_core/layer_rail_geometry.h"
+struct MobileCommandLayoutTestAccess {static QString choose(MobileNativeCommandLayout *layout,QWidget *parent) {return layout->chooseCommand(parent,{});}};
 static void check(bool ok,const char *why){if(!ok)qFatal("%s",why);}
 int main(int argc,char **argv){
  QApplication app(argc,argv);QTemporaryDir temp;app.setOrganizationName("PhonePortrait");app.setApplicationName("Studio");
@@ -86,11 +87,11 @@ int main(int argc,char **argv){
  }
  {
   QSettings().clear();QMainWindow host;host.resize(360,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);
-  QPixmap pixel(24,24);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host),paint("Paint",&host),toolList("Drawing tools",&host);home.setIcon(icon);paint.setIcon(icon);toolList.setIcon(icon);
+  QPixmap pixel(24,24);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host),paint("Paint",&host),toolList("Drawing tools",&host),nativeExtra("Native extra command",&host);home.setIcon(icon);paint.setIcon(icon);toolList.setIcon(icon);
   QMenu preferences(&host);preferences.setObjectName("mobileSettingsGroup");preferences.addAction("Settings");preferences.addAction("Keyboard shortcuts");auto *presets=preferences.addAction("Settings presets");presets->setObjectName("mobileSettingsPresets");
   QMenu drawing("Drawing",&host),selection("Selection",&host),view("Canvas View",&host);QAction commands("All Krita Commands",&host);
   for(auto *action:{drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands})action->setProperty("mobileToolsTab",true);
-  auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,{{"paint",&paint},{"tools",&toolList}},{"paint","tools"},{preferences.menuAction(),drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands});
+  auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,{{"paint",&paint},{"tools",&toolList},{"krita/test-extra",&nativeExtra}},{"paint","tools"},{preferences.menuAction(),drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands});
   QAction gallery("Home",&host);layout->setHomeAction(&gallery);host.show();QTest::qWait(80);
   auto *main=canvas->findChild<QMenu*>("_mobileNativeSettingsMenu");auto *tools=main->findChild<QMenu*>("_mobileNativeToolsMenu");
   check(main->actions()[0]==&gallery && main->actions()[1]->text()=="Settings","navigation not integrated into Main menu");
@@ -107,6 +108,21 @@ int main(int argc,char **argv){
   check(field.isHidden(),"search consumes space before it is requested");
   search->click();check(!field.isHidden(),"search cannot be expanded");
   search->click();check(field.isHidden() && field.text().isEmpty(),"hidden search retains an invisible filter");
+  MobileMenuPage::active()={canvas,launcher,{},{}};
+  QTimer::singleShot(80,canvas,[&]() {
+    auto *all=canvas->findChild<QPushButton*>("mobileAllTools");
+    check(all && all->isVisible(),"All Tools selector missing from actual command picker");
+    auto *list=all->parentWidget()->findChild<QListWidget*>();check(list,"command list missing");
+    QListWidgetItem *extra=nullptr;for(int i=0;i<list->count();++i)if(list->item(i)->text()=="Native extra command")extra=list->item(i);
+    check(extra && extra->isHidden(),"Common Tools unexpectedly contains every native action");
+    QTest::mouseClick(all,Qt::LeftButton);QApplication::processEvents();
+    check(!extra->isHidden(),"All Tools tap was swallowed by menu scrolling");
+    list->scrollToItem(extra);QApplication::processEvents();
+    QTest::mouseClick(list->viewport(),Qt::LeftButton,Qt::NoModifier,list->visualItemRect(extra).center());
+  });
+  QTimer watchdog;watchdog.setSingleShot(true);QObject::connect(&watchdog,&QTimer::timeout,&host,[](){qFatal("command picker tap timed out");});watchdog.start(2000);
+  check(MobileCommandLayoutTestAccess::choose(layout,&host)=="krita/test-extra","All Tools did not select the native command");
+  watchdog.stop();MobileMenuPage::active()={};
   home.setText("Home shortcut");QTest::qWait(10);
   for(auto *b:canvas->findChildren<QToolButton*>())if(b->property("_mobileToolbarCommandId").toString()=="home")check(b->isHidden(),"legacy Home reappeared after shortcut/action change");
  }
