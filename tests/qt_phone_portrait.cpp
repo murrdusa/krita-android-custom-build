@@ -5,6 +5,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include "mobile_core/native_command_layout.h"
+#include "mobile_core/layer_rail_geometry.h"
 static void check(bool ok,const char *why){if(!ok)qFatal("%s",why);}
 int main(int argc,char **argv){
  QApplication app(argc,argv);QTemporaryDir temp;app.setOrganizationName("PhonePortrait");app.setApplicationName("Studio");
@@ -26,6 +27,15 @@ int main(int argc,char **argv){
   settings.clear();for(auto it=old.cbegin();it!=old.cend();++it)settings.setValue(prefix+it.key(),it.value());
   settings.setValue(prefix+"canvasPanelPlacements",QVariantMap{{"layers",QRectF(.5,.3,.2,.5)}});
   check(!MobileWorkspaceProfiles::upgradePhoneDefault(settings,id,{369,869}),"migration overwrote custom panel placement");
+ }
+ {
+  QRect room(2,2,365,865);const QRect first(2,40,365,42),second(2,84,365,42),camera(150,2,30,30);
+  auto floating=room;MobileWorkspaceProfiles::reserveTopToolbarRow(floating,first,false);
+  check(floating==room,"floating toolbar unexpectedly reserved camera gap");
+  MobileWorkspaceProfiles::reserveTopToolbarRow(room,first,true);MobileWorkspaceProfiles::reserveTopToolbarRow(room,second,true);
+  const QRect anchor(room.topLeft(),QSize(room.width(),64));
+  const auto rail=MobileLayerRailGeometry::expand(anchor,room,180,true,false,{first,second,camera});
+  check(rail.isValid() && rail.width()==180 && rail.top()>second.bottom(),"camera-displaced toolbar rows collapsed horizontal Layers");
  }
  for(int width:{240,280,320,360,412,540}){
   QSettings().clear();QMainWindow host;host.resize(width,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);

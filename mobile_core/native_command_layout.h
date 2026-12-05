@@ -703,10 +703,10 @@ private:
 
     static bool verticalEdge(Edge edge) {return edge==Left || edge==Right;}
 
-    static void reserveEdge(QRect &usable,const QRect &bar,Edge edge)
+    static void reserveEdge(QRect &usable,const QRect &bar,Edge edge,bool filled=false)
     {
         switch(edge) {
-        case Top:if(qAbs(bar.top()-usable.top())<=8)usable.setTop(bar.bottom()+3);break;
+        case Top:MobileWorkspaceProfiles::reserveTopToolbarRow(usable,bar,filled);break;
         case Bottom:if(qAbs(bar.bottom()-usable.bottom())<=8)usable.setBottom(bar.top()-3);break;
         case Left:if(qAbs(bar.left()-usable.left())<=8)usable.setLeft(bar.right()+3);break;
         case Right:if(qAbs(bar.right()-usable.right())<=8)usable.setRight(bar.left()-3);break;
@@ -951,7 +951,7 @@ private:
         QList<QRect> occupied=cutouts;
         if(!m_canvasOnly) {
             occupied.append(m_toolbar->geometry());
-            reserveEdge(usable,m_toolbar->geometry(),main.edge);
+            reserveEdge(usable,m_toolbar->geometry(),main.edge,main.fillWidth);
         }
         const int minimumWidth=qMax(140,usable.width()*2/3);
         const int minimumHeight=qMax(190,usable.height()*2/3);
@@ -987,7 +987,7 @@ private:
                         arrangeInline(frame,spec,extended);
                         frame->raise();
                         occupied.append(geometry);
-                        reserveEdge(usable,geometry,edge);
+                        reserveEdge(usable,geometry,edge,spec.fillWidth);
                     }
                     continue;
                 }
@@ -1019,7 +1019,7 @@ private:
                 placeHistory(frame,edge,0,showHistory);
                 arrangeInline(frame,spec,extended);
                 frame->raise();
-                reserveEdge(usable,geometry,edge);
+                reserveEdge(usable,geometry,edge,spec.fillWidth);
             }
         }
         m_toolbar->raise();

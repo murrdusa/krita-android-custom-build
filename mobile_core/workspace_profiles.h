@@ -2,6 +2,7 @@
 #pragma once
 #include <QSettings>
 #include <QSize>
+#include <QRect>
 #include <QUuid>
 #include <QVariantMap>
 
@@ -18,6 +19,13 @@ inline int phoneSliderCommands(const QSize &size) { return qMax(1,(size.width()/
 inline int phoneRowFit(const QSize &size) {
     const int first=phonePrimaryCommands(size);
     return first*10+qMin(7-first,phoneSliderCommands(size));
+}
+
+// A full-width top row may be shifted below a camera cutout. Its gap is
+// still reserved space, otherwise horizontal overlays collide with the row.
+inline void reserveTopToolbarRow(QRect &usable,const QRect &bar,bool filled)
+{
+    if(filled || qAbs(bar.top()-usable.top())<=8)usable.setTop(bar.bottom()+3);
 }
 
 inline bool portraitDefault(const QSize &size,bool previous)
