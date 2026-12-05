@@ -4,7 +4,7 @@ The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and sou
 
 ## December 5 — single-canvas Home follow-up
 
-- Removed the bypass that showed the gallery while retaining an open canvas. Home now uses the existing close transaction; Cancel keeps the canvas open, Save closes after successful saving, and discard still requires a one-second hold. Removed the separate Close current canvas menu entry. Local 240–540px menu regression passes; Android follow-up build pending.
+- Removed the bypass that showed the gallery while retaining an open canvas. Home now uses the existing close transaction; Cancel keeps the canvas open, Save closes after successful saving, and discard still requires a one-second hold. Removed the separate Close current canvas menu entry. Local 240–540px menu regression passes. PC Android build 7ddf93dd32c5 succeeded with all 14 lifecycle checks passing; APK outputs/Krita-Mobile-Studio-7ddf93d.apk. Phone disconnected before installation, so this follow-up is not yet installed/device-tested.
 
 ## December 5 — unified navigation and settings
 
