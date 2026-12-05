@@ -2500,3 +2500,11 @@ Keep native selections/transforms and layers/masks reliable; then complete nativ
 - `mobile_core/layer_workspace.h`, `brush_workspace.h`, `context_tool_bar.h`, `tool_browser.h` — mobile layer, brush, and native-tool access.
 - `mobile_core/mobile_draft_recovery.h`, `saved_version_archive.h`, `document_home.h` — private recovery/checkpoints and Home.
 - `tests/qt_saved_version_archive.cpp`, `mobile_core/CORE-FUNCTIONALITY-GATES.md`, `mobile_core/TEST-PLAN.md` — regression and release gates.
+
+## December 5 — compact navigation and brush browsing
+
+- Documents exposes Save As, Export and Saved Versions; canvas switching/previous/next and redundant New/Open/Close/Exit entries removed. Launcher uses Home icon; tap opens Main/Tools, hold enters the same native one-canvas close transaction. One-second discard unchanged.
+- Settings landing groups Touch & stylus, Display & controls, Shortcuts & presets with icons and original category builders. Layout editing and toolbar customization remain separate. All Tools command-picker tabs replaced with real buttons: QTabBar was being treated as a scrollable gap by the shared menu input filter.
+- Search is collapsed behind an explicit search icon in brush, project, command, keyboard-shortcut and quick-action pickers. Hiding search clears the filter. Brush header adds grid/list choices and a three-dot menu for persistent group up/down ordering and advanced brush settings. Grid with real preset thumbnails is the default.
+- Compared ReveriePaint main (ReverieCoreStroke.cpp ToolSmudge routes to colorsmudge) locally at work/reverie-reference. Our implementation uses the existing native colorsmudge conversion, preserving compatible brush tips/size/pressure curves in a temporary cloned preset; selecting a compatible paint brush in Blend uses it directly, without writing an extra preset or modifying the source. Other engines retain their existing compatible native blend presets. No Reverie source code copied.
+- Local actual toolbar test passes including Home hold and search expand/collapse. Full PC Android compilation and phone checks pending.

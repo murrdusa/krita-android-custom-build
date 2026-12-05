@@ -6,6 +6,7 @@
  * Mobile Studio owns only browsing/search and the presentation of menus.
  */
 #pragma once
+#include "search_control.h"
 #ifdef Q_OS_ANDROID
 
 #include <QAbstractItemView>
@@ -137,6 +138,7 @@ public:
         auto *search=new QLineEdit(panel);
         search->setPlaceholderText(i18n("Search commands"));
         search->setClearButtonEnabled(true);
+        layout->addWidget(MobileSearchControl::header(search->parentWidget(),search,QObject::tr("Commands")));
         layout->addWidget(search);
         auto *list=new QListWidget(panel);
         list->setUniformItemSizes(true);

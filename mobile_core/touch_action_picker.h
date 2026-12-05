@@ -136,6 +136,7 @@ inline void mobileShowMenu(QWidget *host,QWidget *anchor,QMenu *source,QVector<Q
     for(auto *action:menu->actions()) {
         if(!action || !action->isVisible() || action->isSeparator())continue;
         auto *row=rows.addAction(action->icon(),action->text());
+        row->setProperty("mobileSectionHeading",action->property("mobileSectionHeading"));
         row->setData(actions.size());
         row->setEnabled(action->isEnabled());
         row->setCheckable(action->isCheckable());

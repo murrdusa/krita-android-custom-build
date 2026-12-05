@@ -3,6 +3,7 @@
  * Krita's own paint engines. No Q_OBJECT; usable in Android QWidget shell.
  */
 #pragma once
+#include "search_control.h"
 #ifdef Q_OS_ANDROID
 
 #include <QHBoxLayout>
@@ -341,7 +342,7 @@ public:
                 if(!preset || preset->settings()->getBool(QStringLiteral("MobileStudio/temporaryVolumeBrush")) || m_internalChange || !isVisible())return;
                 QTimer::singleShot(0,this,[this,preset]() {
                     if(!isVisible() || !resources() || resources()->currentPreset()!=preset)return;
-                    if(isActiveMode(m_slot))rememberPreset(m_slot,preset);
+                    if(isActiveMode(m_slot))rememberPreset(m_slot,preset->settings()->getBool(QStringLiteral("MobileStudio/temporarySmudge")) && m_smudgeSource?m_smudgeSource:preset);
                     refresh();
                 });
             });
@@ -730,7 +731,7 @@ private:
 
         QSize sizeHint(const QStyleOptionViewItem &,const QModelIndex &) const override
         {
-            return QSize(1,58);
+            return m_view->property("mobileBrushGrid").toBool()?QSize(104,128):QSize(1,58);
         }
 
         void paint(QPainter *painter,const QStyleOptionViewItem &option,
@@ -745,7 +746,10 @@ private:
                 painter->drawRoundedRect(row,8,8);
             }
 
-            const QRect preview(row.left()+5,row.center().y()-21,42,42);
+            const bool grid=m_view->property("mobileBrushGrid").toBool();
+            const int side=grid?qMin(row.width()-8,row.height()-28):42;
+            const QRect preview(grid?row.center().x()-side/2:row.left()+5,
+                                grid?row.top()+3:row.center().y()-21,side,side);
             QPainterPath clip;
             clip.addRoundedRect(preview,7,7);
             painter->save();
@@ -755,13 +759,13 @@ private:
             painter->restore();
 
             const QRect star=starArea(option.rect);
-            const QRect caption(preview.right()+10,row.top(),
-                                qMax(0,star.left()-preview.right()-12),row.height());
+            const QRect caption=grid?QRect(row.left()+3,preview.bottom()+3,row.width()-6,22):
+                QRect(preview.right()+10,row.top(),qMax(0,star.left()-preview.right()-12),row.height());
             QFont font=option.font;
             font.setPixelSize(14);
             painter->setFont(font);
             painter->setPen(QColor("#f1f2f5"));
-            painter->drawText(caption,Qt::AlignVCenter|Qt::AlignLeft,
+            painter->drawText(caption,Qt::AlignVCenter|(grid?Qt::AlignHCenter:Qt::AlignLeft),
                 painter->fontMetrics().elidedText(index.data().toString(),Qt::ElideRight,caption.width()));
 
             const bool favorite=m_favorites.contains(resourceName(index));
@@ -801,14 +805,15 @@ private:
         }
 
     private:
-        static QRect menuArea(const QRect &row)
+        QRect menuArea(const QRect &row) const
         {
-            return QRect(row.right()-43,row.top(),44,row.height());
+            return m_view->property("mobileBrushGrid").toBool()?
+                QRect(row.right()-31,row.top(),32,38):QRect(row.right()-43,row.top(),44,row.height());
         }
-
-        static QRect starArea(const QRect &row)
+        QRect starArea(const QRect &row) const
         {
-            return menuArea(row).translated(-44,0);
+            return m_view->property("mobileBrushGrid").toBool()?
+                QRect(row.left(),row.top(),32,38):menuArea(row).translated(-44,0);
         }
 
         static QString resourceName(const QModelIndex &index)
@@ -1257,14 +1262,19 @@ private:
         const QSettings settings;
         const QString key=QStringLiteral("MobilePilot/brushSlot%1").arg(slot);
         const QString name=settings.value(key).toString();
+        if(slot==2 && m_temporarySmudge && m_smudgeSource && m_smudgeSource->name()==name)return m_temporarySmudge;
         if(name.isEmpty())return {};
+        const auto resolve=[this,slot](const KisPaintOpPresetSP &preset) {
+            return slot==2 && !capabilities(preset).blend && capabilities(preset).convertible?
+                makeBlender(preset,false):preset;
+        };
         auto *src=model();
         const int id=settings.value(key+QStringLiteral("ResourceId"),-1).toInt();
         if(id>=0) {
             const auto index=src->indexForResourceId(id);
             if(index.isValid()) {
                 auto preset=src->resourceForIndex(index).dynamicCast<KisPaintOpPreset>();
-                if(preset && preset->valid() && preset->name()==name)return preset;
+                if(preset && preset->valid() && preset->name()==name)return resolve(preset);
             }
         }
         for(int i=0;i<src->rowCount();++i) {
@@ -1272,7 +1282,7 @@ private:
             auto preset=src->resourceForIndex(src->index(i,0))
                            .dynamicCast<KisPaintOpPreset>();
             if(preset && preset->valid())
-                return preset;
+                return resolve(preset);
         }
         return {};
     }
@@ -1327,7 +1337,7 @@ private:
         if(!self)return;
         m_slot=slot;
         m_hasSelectedMode=true;
-        if(preset)rememberPreset(slot,preset);
+        if(preset)rememberPreset(slot,preset->settings()->getBool(QStringLiteral("MobileStudio/temporarySmudge")) && m_smudgeSource?m_smudgeSource:preset);
         refresh();
     }
     bool usePreset(int slot,const KisPaintOpPresetSP &preset)
@@ -1343,7 +1353,7 @@ private:
         if(!self)return false;
         m_slot=slot;
         m_hasSelectedMode=true;
-        rememberPreset(slot,preset);
+        rememberPreset(slot,preset->settings()->getBool(QStringLiteral("MobileStudio/temporarySmudge")) && m_smudgeSource?m_smudgeSource:preset);
         refresh();
         return bool(self);
     }
@@ -1570,7 +1580,7 @@ private:
         });
     }
 
-    KisPaintOpPresetSP makeBlender(const KisPaintOpPresetSP &source)
+    KisPaintOpPresetSP makeBlender(const KisPaintOpPresetSP &source,bool persist=true)
     {
         if(!capabilities(source).convertible)return {};
         const auto base=isSmudge(source)?source:firstPresetFor(2,true);
@@ -1606,6 +1616,13 @@ private:
                               qMax(0.35,settings->getDouble(QStringLiteral("SmudgeRateValue"),0.5)));
         preset->setSettings(settings);
         preset->setImage(source->image());
+        if(!persist) {
+            preset->setResourceId(-1);preset->setVersion(-1);preset->setMD5Sum(QString());
+            preset->setName(source->name());
+            preset->settings()->setProperty(QStringLiteral("MobileStudio/temporarySmudge"),true);
+            m_temporarySmudge=preset;m_smudgeSource=source;
+            return preset;
+        }
         return savePresetCopy(preset,i18n("%1 Blender",displayPresetName(source->name())))?
             preset:KisPaintOpPresetSP();
     }
@@ -1674,6 +1691,11 @@ private:
         int initialCategory=2;
         for(int row=0;row<categories->count();++row)
             if(categoryKey(categories->item(row))==saved) {initialCategory=row;break;}
+        const auto order=QSettings().value(QStringLiteral("MobileStudio/brushCategoryOrder")).toStringList();
+        for(int target=0;target<order.size();++target)for(int row=target;row<categories->count();++row)
+            if(categoryKey(categories->item(row))==order[target]) {categories->insertItem(target,categories->takeItem(row));break;}
+        initialCategory=0;
+        for(int row=0;row<categories->count();++row)if(categoryKey(categories->item(row))==saved)initialCategory=row;
         categories->setCurrentRow(initialCategory);
 
         auto *body=new QVBoxLayout;
@@ -1684,15 +1706,14 @@ private:
         search->setClearButtonEnabled(true);
         search->setMinimumWidth(0);
         search->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-        body->addWidget(search);
-        auto *advanced=new QToolButton(panel);
-        advanced->setText(i18n("Advanced Brush Settings"));
-        advanced->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-        connect(advanced,&QToolButton::clicked,panel,[this,panel]() {
-            panel->close();
-            openAdvancedBrushSettings();
-        });
-        body->addWidget(advanced);
+        auto *header=new QHBoxLayout;
+        auto *categoryTitle=new QLabel(categories->currentItem()->text(),panel);
+        categoryTitle->setWordWrap(true);header->addWidget(categoryTitle,1);
+        header->addWidget(MobileSearchControl::toggle(panel,search));
+        auto *display=MobileSearchControl::button(panel,QStringLiteral("grid"),i18n("Brush display"));
+        auto *more=MobileSearchControl::button(panel,QStringLiteral("more"),i18n("Brush group options"));
+        header->addWidget(display);header->addWidget(more);
+        body->addLayout(header);body->addWidget(search);
         auto *importButton=new QToolButton(panel);
         importButton->setText(i18n("Import brush presets…"));
         importButton->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
@@ -1763,7 +1784,8 @@ private:
         connect(filter,&QAbstractItemModel::rowsInserted,panel,updateList);
         connect(filter,&QAbstractItemModel::rowsRemoved,panel,updateList);
         connect(filter,&QAbstractItemModel::modelReset,panel,updateList);
-        const auto chooseCategory=[filter,list,clearExtras,updateSelected,showImport,lastCategoryKey,categoryKey](QListWidgetItem *item) {
+        const auto chooseCategory=[filter,list,clearExtras,updateSelected,showImport,lastCategoryKey,categoryKey,categoryTitle](QListWidgetItem *item) {
+            categoryTitle->setText(item->text());
             clearExtras();
             QSettings().setValue(lastCategoryKey,categoryKey(item));
             showImport(item->data(Qt::UserRole).toInt());
@@ -1845,6 +1867,44 @@ private:
         },openRowMenu);
         list->setItemDelegate(delegate);
         MobileTouchScroll::configureList(list);
+        const auto fitDisplay=[list]() {
+            if(!list->property("mobileBrushGrid").toBool())return;
+            const int width=qMax(1,list->viewport()->width());
+            const int columns=qMax(1,width/104);
+            list->setGridSize(QSize(qMax(1,width/columns),128));
+        };
+        const auto setDisplay=[list,fitDisplay](bool grid) {
+            list->setProperty("mobileBrushGrid",grid);
+            list->setViewMode(grid?QListView::IconMode:QListView::ListMode);
+            list->setResizeMode(QListView::Adjust);list->setMovement(QListView::Static);
+            list->setWrapping(grid);list->setSpacing(0);
+            if(!grid)list->setGridSize(QSize());
+            fitDisplay();list->doItemsLayout();list->viewport()->update();
+            QSettings().setValue(QStringLiteral("MobileStudio/brushGrid"),grid);
+        };
+        setDisplay(QSettings().value(QStringLiteral("MobileStudio/brushGrid"),true).toBool());
+        connect(display,&QToolButton::clicked,panel,[=]() {
+            hideSearchHandle();QMenu choices(i18n("Brush display"));
+            auto *grid=choices.addAction(MobileSearchControl::icon("grid"),i18n("Grid · large brush icons"));grid->setData(true);
+            auto *rows=choices.addAction(MobileSearchControl::icon("list"),i18n("List · icons and names"));rows->setData(false);
+            for(auto *action:{grid,rows}){action->setCheckable(true);action->setChecked(action->data().toBool()==list->property("mobileBrushGrid").toBool());}
+            mobileShowActionList(panel->parentWidget(),display,choices,panel,[=](const QVariant &value){setDisplay(value.toBool());});
+        });
+        connect(more,&QToolButton::clicked,panel,[=]() {
+            hideSearchHandle();QMenu choices(categoryTitle->text());
+            auto *up=choices.addAction(i18n("Move group up"));up->setData(-1);up->setEnabled(categories->currentRow()>0);
+            auto *down=choices.addAction(i18n("Move group down"));down->setData(1);down->setEnabled(categories->currentRow()+1<categories->count());
+            auto *advanced=choices.addAction(i18n("Advanced Brush Settings"));advanced->setData(0);
+            mobileShowActionList(panel->parentWidget(),more,choices,panel,[=](const QVariant &value){
+                const int step=value.toInt();
+                if(!step){panel->close();openAdvancedBrushSettings();return;}
+                const int row=categories->currentRow(),next=row+step;
+                if(row<0 || next<0 || next>=categories->count())return;
+                auto *item=categories->takeItem(row);categories->insertItem(next,item);categories->setCurrentItem(item);
+                QStringList order;for(int i=0;i<categories->count();++i)order.append(categoryKey(categories->item(i)));
+                QSettings().setValue(QStringLiteral("MobileStudio/brushCategoryOrder"),order);
+            });
+        });
         connect(categories,&QListWidget::itemClicked,panel,hideSearchHandle);
         connect(list,&QListView::clicked,panel,[=](const QModelIndex &index) {
             const QPersistentModelIndex clicked(index);
@@ -1862,13 +1922,8 @@ private:
                                                     preset->resourceId()==other->resourceId()));
             };
             if(slot==2 && !available.blend) {
-                if(samePreset(*candidate)) {
-                    panel->close();
-                    return;
-                }
-                *candidate=preset;
-                conversion->setText(i18n("Create blender from %1",displayPresetName(preset->name())));
-                conversion->show();
+                const auto smudge=makeBlender(preset,false);
+                if(smudge && usePreset(2,smudge)){filter->refreshRecent();updateSelected();}
                 return;
             }
             if(samePreset(resources()->currentPreset())) {
@@ -1902,8 +1957,9 @@ private:
                 updateSelected();
             });
         });
-        const auto fit=[panel,categories]() {
+        const auto fit=[panel,categories,fitDisplay]() {
             categories->setFixedWidth(qBound(82,panel->width()*28/100,134));
+            fitDisplay();
         };
         panel->onRefresh=fit;
         panel->anchorTo(opener,QSize(510,650),true);
@@ -1925,6 +1981,7 @@ private:
         });
     }
 
+    KisPaintOpPresetSP m_temporarySmudge,m_smudgeSource;
     QPointer<MobileTransientPanel> m_presetBrowser;
     int m_browserSlot=-1;
     MobileEngineBridge m_engine;

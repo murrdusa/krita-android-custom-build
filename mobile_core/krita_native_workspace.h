@@ -9,6 +9,7 @@
  * never triggers brush preset or node UI initialization.
  */
 #pragma once
+#include "search_control.h"
 #ifdef Q_OS_ANDROID
 #include <optional>
 #include <QApplication>
@@ -1760,6 +1761,7 @@ public:
         auto *layout=new QVBoxLayout(&dialog);
         auto *search=new QLineEdit(&dialog);
         search->setPlaceholderText(tr("Search commands"));
+        layout->addWidget(MobileSearchControl::header(search->parentWidget(),search,QObject::tr("Commands")));
         layout->addWidget(search);
         auto *list=new QListWidget(&dialog);
         MobileTouchScroll::configureList(list);

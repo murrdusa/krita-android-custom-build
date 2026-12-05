@@ -5,6 +5,7 @@
  * Keep existing native document and provider access behavior.
  */
 #pragma once
+#include "search_control.h"
 #ifdef Q_OS_ANDROID
 
 #include <functional>
@@ -291,6 +292,7 @@ public:
         m_search->setClearButtonEnabled(true);
         m_refresh=new QPushButton(i18n("Refresh"),this);
         m_refresh->setMinimumWidth(76);
+        tools->addWidget(MobileSearchControl::toggle(this,m_search));
         tools->addWidget(m_search,1);
         tools->addWidget(m_refresh);
         m_sort=new QPushButton(this);

@@ -98,6 +98,15 @@ int main(int argc,char **argv){
   check(names==QStringList({"Drawing commands","Drawing","Selection","Canvas View","All Krita Commands"}),"Tools menu grouping contains duplicate tools or misplaced settings");
   names.clear();for(auto *action:main->actions())names.append(action->text());
   check(names.contains("Settings") && names.contains("Keyboard shortcuts") && !names.contains("New") && !names.contains("Open") && !names.contains("Save"),"Main settings/navigation grouping incorrect");
+  int homeClosures=0;QObject::connect(&gallery,&QAction::triggered,&host,[&](){++homeClosures;});
+  auto *launcher=canvas->findChild<QToolButton*>("_mobileNativeMoreButton");
+  QTest::mousePress(launcher,Qt::LeftButton,Qt::NoModifier,QPoint(20,20));QTest::qWait(480);
+  QTest::mouseRelease(launcher,Qt::LeftButton,Qt::NoModifier,QPoint(20,20));QTest::qWait(30);
+  check(homeClosures==1,"holding Home launcher did not request the native close flow");
+  QLineEdit field(&host);field.setText("test");auto *search=MobileSearchControl::toggle(&host,&field);search->show();
+  check(field.isHidden(),"search consumes space before it is requested");
+  search->click();check(!field.isHidden(),"search cannot be expanded");
+  search->click();check(field.isHidden() && field.text().isEmpty(),"hidden search retains an invisible filter");
   home.setText("Home shortcut");QTest::qWait(10);
   for(auto *b:canvas->findChildren<QToolButton*>())if(b->property("_mobileToolbarCommandId").toString()=="home")check(b->isHidden(),"legacy Home reappeared after shortcut/action change");
  }

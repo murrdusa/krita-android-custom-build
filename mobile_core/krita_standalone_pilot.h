@@ -430,62 +430,7 @@ public:
         for(auto *group:filterGroups)filtersMenu->addMenu(group);
 
         auto *documentMenu=new QMenu(QObject::tr("Documents"),window);
-        documentMenu->addActions({newAction,openAction,saveAsAction,exportAction,
-                                  versionsAction});
-        // Rebuild only when opened: a canvas may be renamed, closed or
-        // modified while its menu is hidden. Capture guarded view identities,
-        // never integer tab indices, so deferred clicks cannot select a
-        // different document after a close or reorder.
-        auto *openCanvases=new QMenu(QObject::tr("Switch Canvas"),documentMenu);
-        QObject::connect(openCanvases,&QMenu::aboutToShow,window,
-                         [openCanvases,views=services.views,window]() {
-            openCanvases->clear();
-            if(!views)return;
-            const auto open=views->openViews();
-            if(open.isEmpty()) {
-                auto *empty=openCanvases->addAction(
-                    QObject::tr("No open canvases"));
-                empty->setEnabled(false);
-                return;
-            }
-            for(const auto &entry:open) {
-                const auto identity=entry.nativeView;
-                if(!identity || !entry.document)continue;
-                const QString title=entry.title.isEmpty()?
-                    QObject::tr("Untitled"):entry.title;
-                auto *action=openCanvases->addAction(
-                    entry.modified?title+QStringLiteral(" *"):title);
-                action->setCheckable(true);
-                action->setChecked(entry.active);
-                QObject::connect(action,&QAction::triggered,window,
-                                 [views,identity]() {
-                    if(views && identity)views->activateView(identity);
-                });
-            }
-        });
-        documentMenu->addMenu(openCanvases);
-        // Native next/previous navigation is also available through
-        // customizable Quick Actions. Resolve positions on each invocation
-        // rather than keeping stale indices across tab closures.
-        auto cycleCanvas=[views=services.views](int step) {
-            if(!views)return;
-            const auto open=views->openViews();
-            if(open.size()<2)return;
-            for(int i=0;i<open.size();++i) {
-                if(!open.at(i).active)continue;
-                const int next=(i+step+open.size())%open.size();
-                const auto identity=open.at(next).nativeView;
-                if(identity)views->activateView(identity);
-                return;
-            }
-        };
-        QObject::connect(previousCanvasAction,&QAction::triggered,window,
-                         [cycleCanvas]() {cycleCanvas(-1);});
-        QObject::connect(nextCanvasAction,&QAction::triggered,window,
-                         [cycleCanvas]() {cycleCanvas(1);});
-        documentMenu->addActions({previousCanvasAction,nextCanvasAction});
-        documentMenu->addSeparator();
-        documentMenu->addAction(closeAction);
+        documentMenu->addActions({saveAsAction,exportAction,versionsAction});
         auto *preferences=new QMenu(QObject::tr("Settings"),window);
         preferences->setObjectName(QStringLiteral("mobileSettingsGroup"));
         auto *presetsAction=new QAction(QObject::tr("Settings presets…"),preferences);
@@ -501,14 +446,31 @@ public:
             colorWheelAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showColorWheel"));
             lightingSphereAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showLightingSphere"));
         });
-        preferences->addActions({settingsAction,keyboardAction});
+        auto *settingsMenu=new QMenu(QObject::tr("Settings"),preferences);
+        settingsAction->setMenu(settingsMenu);
+        const auto section=[settingsMenu](const QString &title) {
+            auto *heading=settingsMenu->addAction(title);heading->setProperty("mobileSectionHeading",true);
+        };
+        const auto setting=[settingsMenu,workspace](const QString &title,int page,const QIcon &icon) {
+            auto *action=settingsMenu->addAction(icon,title);action->setProperty("mobileSettingsPage",true);
+            QObject::connect(action,&QAction::triggered,workspace,[workspace,page]() {workspace->openSettings(page);});
+        };
+        section(QObject::tr("Touch & stylus"));
+        setting(QObject::tr("Touch gestures & pen pressure"),2,studioIcon("draw-freehand"));
+        setting(QObject::tr("Hardware buttons"),3,studioIcon("input-keyboard"));
+        section(QObject::tr("Display & controls"));
+        setting(QObject::tr("Panels, color & fading"),0,studioIcon("view-list-tree"));
+        setting(QObject::tr("Toolbar gestures"),1,studioIcon("configure-toolbars"));
+        section(QObject::tr("Shortcuts & presets"));
+        settingsMenu->addAction(keyboardAction);
+        settingsMenu->addAction(presetsAction);
+        preferences->addAction(settingsAction);
         auto *wheelHistory=new QAction(QObject::tr("Show recent colors below floating wheel"),preferences);
         workspace->bindWheelHistory(wheelHistory);
         wheelHistory->setProperty("mobileKeepMenuOpen",true);
         colorWheelAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showColorWheel"));
         lightingSphereAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showLightingSphere"));
         workspace->bindFloatingColorActions(colorWheelAction,lightingSphereAction,wheelHistory);
-        preferences->addAction(presetsAction);
         for(auto *action:{viewMenu->menuAction(),selectionMenu->menuAction(),drawingMenu->menuAction(),
                           commandsAction})action->setProperty("mobileToolsTab",true);
         commandsAction->setProperty("mobileSettingsPage",true);
@@ -517,7 +479,6 @@ public:
         for(auto *menu:{filtersMenu,documentMenu,drawingMenu,selectionMenu,viewMenu})
             if(!menu->isEmpty())moreActions.append(menu->menuAction());
         moreActions.append(commandsAction);
-        documentMenu->addAction(exitAction);
         MobileNativeCommandLayout::Commands toolbarCommands;
         for(auto *action:nativeBridge.availableActions()) {
             if(!action || action->objectName().isEmpty() || action->menu() ||
@@ -532,7 +493,6 @@ public:
             {"selection",selectionAction},{"transform",transformAction},{"liquify",liquifyAction},
             {"tools",toolsAction},{"undo",undoAction},{"redo",redoAction},{"save",saveAction},
             {"new",newAction},{"open",openAction},
-            {"previous-canvas",previousCanvasAction},{"next-canvas",nextCanvasAction},
             {"save-as",saveAsAction},{"export",exportAction},{"versions",versionsAction},
             {"close",closeAction},{"canvas-only",canvasOnlyAction},
             {"clone-source",cloneSourceAction},{"input-settings",inputAction},
@@ -546,7 +506,7 @@ public:
             if(!window->actions().contains(entry.second))window->addAction(entry.second);
         workspace->bindKeyboardCommands(toolbarCommands);
         setStudioIcon(optionsAction,"paintop_settings_02");
-        auto *commandLayout=MobileNativeCommandLayout::install(window,homeAction,studioIcon("configure-thicker"),
+        auto *commandLayout=MobileNativeCommandLayout::install(window,homeAction,studioIcon("go-home"),
             toolbarCommands,{"paint","erase","blend","tool-settings","color",
                              "tools","undo","redo"},
             moreActions,canvasOnlyAction,

@@ -6,6 +6,7 @@
  * There is no second command implementation or shadow document model.
  */
 #pragma once
+#include "search_control.h"
 #ifdef Q_OS_ANDROID
 
 #include <QAbstractItemView>
@@ -397,6 +398,7 @@ private:
         auto *search=new QLineEdit(&dlg);
         search->setPlaceholderText(i18n("Search actions, names or identifiers"));
         search->setClearButtonEnabled(true);
+        layout->addWidget(MobileSearchControl::header(search->parentWidget(),search,QObject::tr("Actions")));
         layout->addWidget(search);
         auto *list=new QListWidget(&dlg);
         MobileTouchScroll::configureList(list);

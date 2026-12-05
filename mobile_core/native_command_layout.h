@@ -5,6 +5,7 @@
  * are stable command IDs. Qt's defaultAction drives every button.
  */
 #pragma once
+#include "search_control.h"
 #if defined(Q_OS_ANDROID) || defined(KRITA_MOBILE_QT_TEST)
 #include <QAction>
 #include <QCheckBox>
@@ -199,6 +200,7 @@ public:
 
     void setHomeAction(QAction *home)
     {
+        m_homeAction=home;
         if(!m_toolbarsMenu)return;
         const auto actions=m_toolbarsMenu->actions();
         auto *before=actions.isEmpty()?nullptr:actions.first();
@@ -619,6 +621,12 @@ private:
                                            int target=40,int icon=36,bool vertical=false,bool square=true)
     {
         auto hold=m_holdFor?m_holdFor(id):MobileToolbarGestureButton::Hold{};
+        if(id==QStringLiteral("settings-menu"))hold=[this]() {
+            const QPointer<QAction> home=m_homeAction;
+            if(m_toolbar)for(auto *frame:m_toolbar->parentWidget()->findChildren<QFrame*>())
+                if(auto *panel=dynamic_cast<MobileTransientPanel*>(frame))if(panel->isVisible())panel->close();
+            if(home)QTimer::singleShot(0,home,[home]() {if(home)home->trigger();});
+        };
         auto *button=new MobileToolbarGestureButton(parent,id,vertical,m_adjust,
             id==QStringLiteral("eyedropper")?m_eyedropperSample:m_sample,std::move(hold));
         button->setProperty("_mobileToolbarCommandId",id);
@@ -1226,15 +1234,19 @@ private:
         dialog.setWindowTitle(QObject::tr("Add command"));
         MobileTouchScroll::styleMenuDialog(dialog,QSize(510,650));
         auto *layout=new QVBoxLayout(&dialog);
-        auto *tabs=new QTabBar(&dialog);
-        tabs->addTab(QObject::tr("Common Tools"));
-        tabs->addTab(QObject::tr("All Tools"));
-        tabs->setStyleSheet(QStringLiteral("QTabBar::tab{min-height:42px;padding:0 12px;}"));
-        layout->addWidget(tabs);
+        auto *tabs=new QHBoxLayout;
+        auto *commonButton=new QPushButton(QObject::tr("Common Tools"),&dialog);
+        auto *allButton=new QPushButton(QObject::tr("All Tools"),&dialog);
+        commonButton->setObjectName(QStringLiteral("mobileCommonTools"));
+        allButton->setObjectName(QStringLiteral("mobileAllTools"));
+        for(auto *button:{commonButton,allButton}){button->setCheckable(true);tabs->addWidget(button);}
+        commonButton->setChecked(true);
+        layout->addLayout(tabs);
         auto *search=new QLineEdit(&dialog);
         search->setPlaceholderText(QObject::tr("Search commands"));
         search->setClearButtonEnabled(true);
         search->setMinimumHeight(42);
+        layout->addWidget(MobileSearchControl::header(search->parentWidget(),search,QObject::tr("Commands")));
         layout->addWidget(search);
         auto *list=new QListWidget(&dialog);
         list->setStyleSheet(QStringLiteral("QListWidget::item{min-height:42px;padding:4px;}"));
@@ -1268,9 +1280,9 @@ private:
                                         commonNative.contains(id.mid(6)));
         }
         list->sortItems();
-        const auto filter=[tabs,search,list]() {
+        const auto filter=[commonButton,search,list]() {
             const QString term=search->text().trimmed();
-            const bool common=tabs->currentIndex()==0;
+            const bool common=commonButton->isChecked();
             for(int i=0;i<list->count();++i) {
                 auto *item=list->item(i);
                 const bool matches=item->text().contains(term,Qt::CaseInsensitive) ||
@@ -1279,7 +1291,12 @@ private:
             }
             list->scrollToTop();
         };
-        QObject::connect(tabs,&QTabBar::currentChanged,&dialog,filter);
+        QObject::connect(commonButton,&QPushButton::clicked,&dialog,[=]() {
+            commonButton->setChecked(true);allButton->setChecked(false);filter();
+        });
+        QObject::connect(allButton,&QPushButton::clicked,&dialog,[=]() {
+            commonButton->setChecked(false);allButton->setChecked(true);filter();
+        });
         QObject::connect(search,&QLineEdit::textChanged,&dialog,filter);
         filter();
         QString selected;
@@ -1520,6 +1537,7 @@ private:
     Commands m_commands;
     MobileToolbarGestureButton::InlineAdjustment m_adjust;
     MobileToolbarGestureButton::ColorSample m_sample,m_eyedropperSample;
+    QPointer<QAction> m_homeAction;
     std::function<MobileToolbarGestureButton::Hold(const QString &)> m_holdFor;
     std::function<void(const QColor &)> m_selectColor;
     QStringList m_recentColors;
