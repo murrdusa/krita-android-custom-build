@@ -97,7 +97,15 @@ public:
 protected:
     bool eventFilter(QObject *watched,QEvent *event) override
     {
-        if(watched==m_surface.data() &&
+        if(watched==m_paintSurface.data() &&
+           event->type()==QEvent::DynamicPropertyChange &&
+           static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName()==
+               "_mobileCanvasGLInitialized") {
+            // initializeGL can follow the first activation, before any
+            // frameSwapped/Expose notification. Retry after Qt returns from
+            // initialization instead of depending on a later screen refresh.
+            request();
+        } else if(watched==m_surface.data() &&
            event->type()==QEvent::Expose) {
             request();
         } else if((watched==m_window.data() ||

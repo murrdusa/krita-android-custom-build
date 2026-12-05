@@ -1866,6 +1866,20 @@ install(FILES org.kde.krita.desktop''',
         "keep Photoshop import working when the embedded color profile is invalid")
     psd_loader.write_text(psd,encoding="utf-8")
 
+    gl_canvas=root/"libs/ui/opengl/kis_opengl_canvas2.cpp"
+    gl_canvas.write_text(one(gl_canvas.read_text(encoding="utf-8"),
+        '''    d->renderer->initializeGL();
+    KisOpenGLSync::init(context());''',
+        '''    d->renderer->initializeGL();
+    KisOpenGLSync::init(context());
+#ifdef Q_OS_ANDROID
+    // Wake the standalone host as soon as GL setup completes. The first
+    // composition/swap can otherwise wait until rotation or app resume.
+    setProperty("_mobileCanvasGLInitialized",
+                property("_mobileCanvasGLInitialized").toUInt() + 1);
+#endif''',"resume standalone projection after native GL initialization"),
+        encoding="utf-8")
+
     for canvas_file,paint_method in (
         ("opengl/kis_opengl_canvas2.cpp", "void KisOpenGLCanvas2::paintGL()"),
         ("canvas/kis_qpainter_canvas.cpp", "void KisQPainterCanvas::paintEvent(QPaintEvent * ev)"),

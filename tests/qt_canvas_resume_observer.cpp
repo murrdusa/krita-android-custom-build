@@ -262,6 +262,17 @@ int main(int argc,char **argv)
         drain();const int before=calls;
         paint.show();drain();
         require(calls>before,"late GL child show did not activate canvas");
+        const int beforeGL=calls;
+        paint.setProperty("_mobileCanvasGLInitialized",1);
+        require(calls==beforeGL,"GL initialization reentered canvas activation");
+        drain();
+        require(calls==beforeGL+1,"GL initialization waited for frame swap or screen refresh");
+        paint.setProperty("_mobileCanvasGLInitialized",2);
+        paint.setProperty("_mobileCanvasGLInitialized",3);
+        drain();
+        require(calls==beforeGL+2,"GL readiness notifications were not coalesced");
+        paint.setProperty("unrelatedProperty",true);drain();
+        require(calls==beforeGL+2,"unrelated canvas property retriggered activation");
         const int shown=calls;
         paint.resize(240,180);drain();
         require(calls>shown,"late GL child resize did not activate canvas");

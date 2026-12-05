@@ -2,6 +2,13 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 5 — reported Color picker crash and delayed canvas opening
+
+- Fold6 Android 17 report at 08:03 EST matches PC native library build ID `910bc77f2e94af5eac270af5f493ca33aeeceb70`. Addresses `0xc75a98`, `0xbcf374`, `0xc71c24` resolve to lighting-role refresh at `color_workspace.h:278`, workspace foreground following, and picker foreground selection. Shared menu fitting moves QFormLayout labels into full-width groups; the next foreground change called `labelForField()` on the old form row and dereferenced null. The picker now retains the actual Value-label widget before fitting, preserving Object/Highlight/Shadow visibility.
+- A Qt regression executes the production picker with only the native foreground provider substituted. It reproduces the reported null dereference under AddressSanitizer before the fix, then passes wheel selection, external foreground following, repeated menu fitting and lighting-role visibility afterward. Added to the existing PC lifecycle gate (12 executables).
+- Native `initializeGL()` now notifies the existing canvas observer to queue activation after GL setup, without waiting for `frameSwapped` or another screen exposure. This targets the reported need to rotate/refresh before a canvas appears. The observer regression checks deferred/coalesced readiness and ignores unrelated properties. This is a startup timing fix requiring Android runtime confirmation, not a device-verified resolution.
+- Exact-revision PC Android build pending. APK automatic publication paused in accordance with the current user-provided AGENTS.md; no upload requested. Phone confirmation still needed for immediate canvas opening and Color Wheel/Sliders/Lighting interaction.
+
 ## December 5 — portrait install diagnosis and restored factory migration
 
 - Connected phone reports 369×869 Qt workspace dimensions (correctly narrow portrait), but installed base.apk SHA256 is 8ca650bd48fb51561913d744bd9e68111fed7c76d38234ba3a8b7258ba6cbebe: the older 00372e2 menu build, not the uploaded 80032e6 portrait build. Use a uniquely named release APK for the corrected link to distinguish cached/previous downloads.

@@ -265,7 +265,10 @@ public:
         m_lightingHues={{qMax(0,m_lighting.base.hsvHue()),
                          qMax(0,m_lighting.light.hsvHue()),
                          qMax(0,m_lighting.shadow.hsvHue())}};
-        const auto refreshRole=[group,roleColors,lightingSliders,lightingForm](int hue) {
+        // Menu fitting moves form rows into full-width label/control groups.
+        // Keep the widget identity; labelForField() no longer finds that row.
+        auto *lightingValueLabel=lightingForm->labelForField(lightingSliders[2]);
+        const auto refreshRole=[group,roleColors,lightingSliders,lightingValueLabel](int hue) {
             const int role=group->checkedId();
             const auto color=*roleColors[role];
             const int current[]{hue,qRound(color.hsvSaturationF()*100),qRound(color.valueF()*100)};
@@ -275,7 +278,7 @@ public:
             }
             auto *value=lightingSliders[2];
             value->setVisible(role==0);
-            lightingForm->labelForField(value)->setVisible(role==0);
+            lightingValueLabel->setVisible(role==0);
             paintTracks(lightingSliders.data(),hue,color);
         };
         for(int i=0;i<3;++i) {
