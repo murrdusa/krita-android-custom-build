@@ -13,6 +13,13 @@ inline bool narrowPhone(const QSize &size)
     return size.width()>0 && size.width()<600 && size.height()*100>=size.width()*155;
 }
 
+inline int phonePrimaryCommands(const QSize &size) { return qBound(1,(size.width()-6)/40-2,5); }
+inline int phoneSliderCommands(const QSize &size) { return qMax(1,(size.width()/2-6)/40); }
+inline int phoneRowFit(const QSize &size) {
+    const int first=phonePrimaryCommands(size);
+    return first*10+qMin(7-first,phoneSliderCommands(size));
+}
+
 inline bool portraitDefault(const QSize &size,bool previous)
 {
     return size.width()>0 && size.height()*100>size.width()*(previous?112:122);
@@ -28,6 +35,7 @@ inline int orientation(const QSize &size)
 inline bool matches(const QSize &a,const QSize &b)
 {
     return a.isValid() && b.isValid() && orientation(a)==orientation(b) &&
+        narrowPhone(a)==narrowPhone(b) && (!narrowPhone(a) || phoneRowFit(a)==phoneRowFit(b)) &&
         qAbs(a.width()-b.width())<=qMax(44,b.width()/12) &&
         qAbs(a.height()-b.height())<=qMax(56,b.height()/10);
 }
@@ -229,10 +237,10 @@ inline QVariantMap phonePortraitLayout(const QSize &size)
             {QStringLiteral("settingsBeforeCommands"),true}};
     };
     QStringList tools{QStringLiteral("paint"),QStringLiteral("erase"),QStringLiteral("blend"),QStringLiteral("tools"),QStringLiteral("layers")};
-    const int first=qBound(1,(size.width()-6)/40-2,tools.size());
+    const int first=phonePrimaryCommands(size);
     bars.append(row(QObject::tr("Phone tools"),tools.mid(0,first),false));
     QStringList rest=tools.mid(first);rest<<QStringLiteral("color")<<QStringLiteral("tool-settings");
-    const int sliderCommands=qMax(1,(size.width()/2-6)/40);
+    const int sliderCommands=phoneSliderCommands(size);
     while(rest.size()>sliderCommands){
         const int count=qMin(qMax(1,(size.width()-6)/40),rest.size()-sliderCommands);
         bars.append(row(QObject::tr("More phone tools"),rest.mid(0,count),false));rest=rest.mid(count);

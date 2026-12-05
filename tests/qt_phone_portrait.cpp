@@ -10,6 +10,8 @@ int main(int argc,char **argv){
  QApplication app(argc,argv);QTemporaryDir temp;app.setOrganizationName("PhonePortrait");app.setApplicationName("Studio");
  QSettings::setDefaultFormat(QSettings::IniFormat);QSettings::setPath(QSettings::IniFormat,QSettings::UserScope,temp.path());
  check(!MobileWorkspaceProfiles::narrowPhone({928,1080}) && !MobileWorkspaceProfiles::narrowPhone({600,1000}) && !MobileWorkspaceProfiles::narrowPhone({800,360}),"phone preset applies to unfolded/tablet/landscape");
+ check(!MobileWorkspaceProfiles::matches({320,900},{280,900}) && !MobileWorkspaceProfiles::matches({260,900},{250,900}),"workspace tolerance reused rows that no longer fit");
+ check(MobileWorkspaceProfiles::matches({360,900},{350,900}),"small safe phone resize duplicated its profile");
  for(int width:{240,280,320,360,412,540}){
   QSettings().clear();QMainWindow host;host.resize(width,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);
   QPixmap pixel(32,32);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host);home.setIcon(icon);
