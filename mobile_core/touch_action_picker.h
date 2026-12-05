@@ -102,6 +102,8 @@ inline MobileTransientPanel *mobileShowActionList(QWidget *host,QWidget *anchor,
         if(!action->isEnabled())item->setFlags(Qt::NoItemFlags);
     }
     if(!list->count()) {panel->deleteLater();return nullptr;}
+    list->setProperty("mobileContentSizedList",true);
+    list->setMaximumHeight(totalHeight);
     MobileTouchScroll::configureList(list);
     new MobileMenuContent::ActionRows(list);
     layout->addWidget(list);

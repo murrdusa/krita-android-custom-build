@@ -17,6 +17,11 @@ inline QIcon icon(const QString &name) {
     if(name==QStringLiteral("search")){p.drawEllipse(QRectF(5,5,15,15));p.drawLine(QPointF(18,18),QPointF(27,27));}
     else if(name==QStringLiteral("grid")){for(int y:{5,18})for(int x:{5,18})p.drawRoundedRect(QRectF(x,y,9,9),1.5,1.5);}
     else if(name==QStringLiteral("list")){for(int y:{7,16,25})p.drawLine(5,y,27,y);}
+    else if(name==QStringLiteral("pen")){p.drawLine(7,25,24,8);p.drawLine(10,28,27,11);p.drawLine(7,25,6,29);p.drawLine(6,29,10,28);p.drawLine(22,10,25,13);}
+    else if(name==QStringLiteral("buttons")){p.drawRoundedRect(QRectF(9,3,14,26),3,3);p.drawLine(13,10,19,10);p.drawLine(16,7,16,13);p.drawLine(13,22,19,22);}
+    else if(name==QStringLiteral("sliders")){for(int x:{7,16,25})p.drawLine(x,4,x,28);for(auto point:{QPoint(7,11),QPoint(16,21),QPoint(25,12)}){p.setBrush(QColor("#30323b"));p.drawEllipse(point,3,3);}}
+    else if(name==QStringLiteral("keyboard")){p.drawRoundedRect(QRectF(3,7,26,19),2,2);for(int y:{12,17})for(int x:{8,13,18,23})p.drawPoint(x,y);p.drawLine(10,22,22,22);}
+    else if(name==QStringLiteral("color")){p.drawEllipse(QRectF(4,4,24,24));p.drawEllipse(QRectF(10,10,12,12));p.drawLine(16,4,16,10);p.drawLine(22,16,28,16);}
     else {p.setPen(Qt::NoPen);p.setBrush(QColor("#c6cedd"));for(int y:{7,16,25})p.drawEllipse(QPointF(16,y),2,2);}
     return QIcon(pixmap);
 }

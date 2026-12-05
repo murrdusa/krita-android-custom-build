@@ -108,6 +108,15 @@ int main(int argc,char **argv){
   check(field.isHidden(),"search consumes space before it is requested");
   search->click();check(!field.isHidden(),"search cannot be expanded");
   search->click();check(field.isHidden() && field.text().isEmpty(),"hidden search retains an invisible filter");
+  auto *browser=new MobileTransientPanel(canvas);auto *browserRow=new QVBoxLayout(browser);
+  auto *displayButton=new QPushButton("Display",browser);browserRow->addWidget(displayButton);
+  browser->anchorTo(launcher,QSize(300,400),true);browser->present();
+  QMenu displayOptions;displayOptions.addAction("Grid")->setData(true);int displayChanges=0;
+  auto *displayPanel=mobileShowActionList(browser,displayButton,displayOptions,browser,[&](const QVariant &){++displayChanges;});
+  QTest::qWait(30);auto *displayList=displayPanel->findChild<QListWidget*>();
+  QTest::mouseClick(displayList->viewport(),Qt::LeftButton,Qt::NoModifier,displayList->visualItemRect(displayList->item(0)).center());QTest::qWait(30);
+  check(browser->isVisible() && displayChanges==1,"nested display option dismissed its brush browser");
+  delete browser;
   MobileMenuPage::active()={canvas,launcher,{},{}};
   QTimer::singleShot(80,canvas,[&]() {
     auto *all=canvas->findChild<QPushButton*>("mobileAllTools");

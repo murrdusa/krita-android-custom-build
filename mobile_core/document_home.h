@@ -292,7 +292,7 @@ public:
         m_search->setClearButtonEnabled(true);
         m_refresh=new QPushButton(i18n("Refresh"),this);
         m_refresh->setMinimumWidth(76);
-        tools->addWidget(MobileSearchControl::toggle(this,m_search));
+        tabs->addWidget(MobileSearchControl::toggle(this,m_search));
         tools->addWidget(m_search,1);
         tools->addWidget(m_refresh);
         m_sort=new QPushButton(this);

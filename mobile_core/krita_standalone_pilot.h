@@ -456,12 +456,14 @@ public:
             QObject::connect(action,&QAction::triggered,workspace,[workspace,page]() {workspace->openSettings(page);});
         };
         section(QObject::tr("Touch & stylus"));
-        setting(QObject::tr("Touch gestures & pen pressure"),2,studioIcon("draw-freehand"));
-        setting(QObject::tr("Hardware buttons"),3,studioIcon("input-keyboard"));
+        setting(QObject::tr("Touch gestures / pen pressure"),2,MobileSearchControl::icon("pen"));
+        setting(QObject::tr("Hardware buttons"),3,MobileSearchControl::icon("buttons"));
         section(QObject::tr("Display & controls"));
-        setting(QObject::tr("Panels, color & fading"),0,studioIcon("view-list-tree"));
-        setting(QObject::tr("Toolbar gestures"),1,studioIcon("configure-toolbars"));
+        setting(QObject::tr("Panels, color / fading"),0,MobileSearchControl::icon("color"));
+        setting(QObject::tr("Toolbar gestures"),1,MobileSearchControl::icon("sliders"));
         section(QObject::tr("Shortcuts & presets"));
+        keyboardAction->setIcon(MobileSearchControl::icon("keyboard"));
+        presetsAction->setIcon(MobileSearchControl::icon("grid"));
         settingsMenu->addAction(keyboardAction);
         settingsMenu->addAction(presetsAction);
         preferences->addAction(settingsAction);

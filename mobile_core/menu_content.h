@@ -50,15 +50,17 @@ public:
     }
     void update(){
         if(m_pending)return;m_pending=true;QTimer::singleShot(0,this,[this](){
-            m_pending=false;bool changed=false;
+            m_pending=false;bool changed=false;int total=0;
             const int available=qMax(1,m_list->viewport()->width()-24);
             for(int i=0;i<m_list->count();++i){
                 auto *item=m_list->item(i);if(item->isHidden())continue;
                 const QFontMetrics metrics(item->font().resolve(m_list->font()));
                 const int width=qMax(1,available-(item->icon().isNull()?0:qMax(m_list->iconSize().width(),m_list->style()->pixelMetric(QStyle::PM_SmallIconSize,nullptr,m_list))+8));
                 const QSize size(0,qMax(40,metrics.boundingRect(QRect(0,0,width,10000),Qt::TextWordWrap,item->text()).height()+12));
+                total+=size.height();
                 if(item->sizeHint()!=size){item->setSizeHint(size);changed=true;}
             }
+            if(m_list->property("mobileContentSizedList").toBool())m_list->setMaximumHeight(total+2*m_list->frameWidth());
             if(changed)for(auto *parent=m_list->parentWidget();parent;parent=parent->parentWidget())
                 if(parent->property("_mobileMenuPanel").toBool()){
                     QCoreApplication::postEvent(parent,new QEvent(QEvent::LayoutRequest));break;

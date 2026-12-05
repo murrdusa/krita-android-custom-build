@@ -755,7 +755,7 @@ private:
             painter->save();
             painter->setClipPath(clip);
             painter->fillRect(preview,QColor("#363942"));
-            index.data(Qt::DecorationRole).value<QIcon>().paint(painter,preview);
+            painter->drawPixmap(preview,index.data(Qt::DecorationRole).value<QIcon>().pixmap(QSize(qMax(64,side),qMax(64,side))));
             painter->restore();
 
             const QRect star=starArea(option.rect);
@@ -1741,11 +1741,6 @@ private:
         empty->hide();
         body->addWidget(empty,1);
 
-        auto *conversion=new QToolButton(panel);
-        conversion->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-        body->addWidget(conversion);
-        conversion->hide();
-        auto candidate=std::make_shared<KisPaintOpPresetSP>();
         auto selectionRequest=std::make_shared<unsigned>(0);
         list->setModel(filter);
         filter->setCategory(categories->currentItem()->data(Qt::UserRole).toInt(),
@@ -1763,11 +1758,7 @@ private:
             const auto row=source->indexForResourceId(preset->resourceId());
             list->setCurrentIndex(filter->mapFromSource(row.sibling(row.row(),KisAbstractResourceModel::Name)));
         };
-        const auto clearExtras=[conversion,candidate,selectionRequest]() {
-            ++*selectionRequest;
-            conversion->hide();
-            candidate->clear();
-        };
+        const auto clearExtras=[selectionRequest]() {++*selectionRequest;};
         const auto updateList=[list,empty,filter,body]() {
             const bool hasRows=filter->rowCount()>0,loading=filter->scanning();
             list->setVisible(hasRows);
@@ -1888,14 +1879,14 @@ private:
             auto *grid=choices.addAction(MobileSearchControl::icon("grid"),i18n("Grid · large brush icons"));grid->setData(true);
             auto *rows=choices.addAction(MobileSearchControl::icon("list"),i18n("List · icons and names"));rows->setData(false);
             for(auto *action:{grid,rows}){action->setCheckable(true);action->setChecked(action->data().toBool()==list->property("mobileBrushGrid").toBool());}
-            mobileShowActionList(panel->parentWidget(),display,choices,panel,[=](const QVariant &value){setDisplay(value.toBool());});
+            mobileShowActionList(panel,display,choices,panel,[=](const QVariant &value){setDisplay(value.toBool());});
         });
         connect(more,&QToolButton::clicked,panel,[=]() {
             hideSearchHandle();QMenu choices(categoryTitle->text());
             auto *up=choices.addAction(i18n("Move group up"));up->setData(-1);up->setEnabled(categories->currentRow()>0);
             auto *down=choices.addAction(i18n("Move group down"));down->setData(1);down->setEnabled(categories->currentRow()+1<categories->count());
             auto *advanced=choices.addAction(i18n("Advanced Brush Settings"));advanced->setData(0);
-            mobileShowActionList(panel->parentWidget(),more,choices,panel,[=](const QVariant &value){
+            mobileShowActionList(panel,more,choices,panel,[=](const QVariant &value){
                 const int step=value.toInt();
                 if(!step){panel->close();openAdvancedBrushSettings();return;}
                 const int row=categories->currentRow(),next=row+step;
@@ -1935,23 +1926,6 @@ private:
             QTimer::singleShot(0,panel,[=]() {
                 if(request!=*selectionRequest || !panel->isVisible() ||
                    !valid() || !usePreset(slot,preset))return;
-                if(!valid())return;
-                filter->refreshRecent();
-                updateSelected();
-            });
-        });
-        connect(conversion,&QToolButton::clicked,panel,[=]() {
-            if(!valid() || !*candidate)return;
-            const auto result=makeBlender(*candidate);
-            if(!result) {
-                conversion->setText(i18n("Could not save blender"));
-                return;
-            }
-            clearExtras();
-            const unsigned request=*selectionRequest;
-            QTimer::singleShot(0,panel,[=]() {
-                if(request!=*selectionRequest || !panel->isVisible() ||
-                   !valid() || !usePreset(2,result))return;
                 if(!valid())return;
                 filter->refreshRecent();
                 updateSelected();
