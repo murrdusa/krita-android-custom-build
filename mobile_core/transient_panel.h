@@ -233,12 +233,22 @@ private:
         QPoint origin((bounds.width()-size.width())/2,(bounds.height()-size.height())/2);
         if(m_anchor) {
             const QPoint anchor=parentWidget()->mapFromGlobal(m_anchor->mapToGlobal(QPoint()));
-            const int below=anchor.y()+m_anchor->height()+4;
+            bool allowSide=m_allowSide;
+            int below=anchor.y()+m_anchor->height()+4;
+            for(auto *owner=m_anchor->parentWidget();owner && owner!=parentWidget();owner=owner->parentWidget())
+                if(owner->property("mobileCommandToolbar").toBool()) {
+                    if(owner->width()>owner->height()) {
+                        allowSide=false;
+                        const QRect room=parentWidget()->property("_mobileToolbarOverlayBounds").toRect();
+                        if(room.isValid())below=qMax(below,room.top()+2);
+                    }
+                    break;
+                }
             const int above=anchor.y()-size.height()-4;
             const bool useAbove=below+size.height()>bounds.height()-8 &&
                                 anchor.y()>bounds.height()-below;
             origin=QPoint(anchor.x()+(m_anchor->width()-size.width())/2,useAbove?above:below);
-            if(m_allowSide) {
+            if(allowSide) {
                 const int right=anchor.x()+m_anchor->width()+4;
                 const int left=anchor.x()-size.width()-4;
                 if(anchor.x()<56 && right+size.width()<=bounds.width())

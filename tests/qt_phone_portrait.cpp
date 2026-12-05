@@ -64,6 +64,12 @@ int main(int argc,char **argv){
   const auto before=settings.value(prefix+"toolbars");layout->reloadSettings();QTest::qWait(40);
   check(settings.value(prefix+"toolbars")==before,"reopening changed saved phone arrangement");
   if(width==360)host.grab().save("/tmp/studio-phone-layout.png");
+  QToolButton *opener=nullptr;for(auto *button:canvas->findChildren<QToolButton*>())
+   if(button->property("_mobileToolbarCommandId").toString()=="home")opener=button;
+  check(opener,"Home opener missing");QMenu menu("Home");menu.addAction("Open");menu.addAction("Save");
+  auto *panel=mobileShowActionList(canvas,opener,menu,&host,[](const QVariant&){});QTest::qWait(40);
+  check(panel && panel->geometry().top()>=MobileNativeCommandLayout::overlayBounds(canvas).top(),"top toolbar menu opened behind toolbar rows");
+  panel->close();QTest::qWait(10);
  }
  qInfo("PASS: 240–540px phone toolbar wrapping, minimal commands, half-row sliders, horizontal Layers defaults and saved layout retention");
 }

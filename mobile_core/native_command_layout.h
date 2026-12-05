@@ -1027,6 +1027,9 @@ private:
         if(canvas->property(overlayBoundsProperty()).toRect()!=usable)
             canvas->setProperty(overlayBoundsProperty(),usable);
         if(onToolbarPositioned)onToolbarPositioned();
+        // Geometry refreshes must not lift toolbars over an open menu.
+        for(auto *child:canvas->children())if(auto *panel=dynamic_cast<MobileTransientPanel*>(child))
+            if(panel->isVisible())panel->raise();
     }
 
     void createInline(QFrame *frame,QBoxLayout *row,Edge edge)
