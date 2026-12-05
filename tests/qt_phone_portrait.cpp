@@ -91,9 +91,9 @@ int main(int argc,char **argv){
   QMenu drawing("Drawing",&host),selection("Selection",&host),view("Canvas View",&host);QAction commands("All Krita Commands",&host);
   for(auto *action:{drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands})action->setProperty("mobileToolsTab",true);
   auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,{{"paint",&paint},{"tools",&toolList}},{"paint","tools"},{preferences.menuAction(),drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands});
-  QAction gallery("Home gallery",&host),close("Close current canvas",&host);layout->setHomeActions(&gallery,&close);host.show();QTest::qWait(80);
+  QAction gallery("Home",&host);layout->setHomeAction(&gallery);host.show();QTest::qWait(80);
   auto *main=canvas->findChild<QMenu*>("_mobileNativeSettingsMenu");auto *tools=main->findChild<QMenu*>("_mobileNativeToolsMenu");
-  check(main->actions()[0]==&gallery && main->actions()[1]==&close,"navigation not integrated into Main menu");
+  check(main->actions()[0]==&gallery && main->actions()[1]->text()=="Settings","navigation not integrated into Main menu");
   QStringList names;for(auto *action:tools->actions())names.append(action->text());
   check(names==QStringList({"Drawing commands","Drawing","Selection","Canvas View","All Krita Commands"}),"Tools menu grouping contains duplicate tools or misplaced settings");
   names.clear();for(auto *action:main->actions())names.append(action->text());

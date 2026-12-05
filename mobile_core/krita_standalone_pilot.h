@@ -695,10 +695,8 @@ public:
                     qWarning() << "Independent Krita close canceled or rejected";
             });
         });
-        auto *galleryAction=new QAction(QObject::tr("Home gallery"),window);
-        QObject::connect(galleryAction,&QAction::triggered,window,[guardedHome](){if(guardedHome)guardedHome->showHome();});
-        auto *closeToHome=new QAction(QObject::tr("Close current canvas"),window);
-        if(commandLayout)commandLayout->setHomeActions(galleryAction,closeToHome);
+        auto *closeToHome=new QAction(QObject::tr("Home"),window);
+        if(commandLayout)commandLayout->setHomeAction(closeToHome);
 
         // Saved Home shortcuts use the same single toolbar launcher.
         QObject::connect(homeAction,&QAction::triggered,window,[window](){

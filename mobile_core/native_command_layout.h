@@ -197,13 +197,12 @@ public:
         return layout;
     }
 
-    void setHomeActions(QAction *gallery,QAction *close)
+    void setHomeAction(QAction *home)
     {
         if(!m_toolbarsMenu)return;
         const auto actions=m_toolbarsMenu->actions();
         auto *before=actions.isEmpty()?nullptr:actions.first();
-        if(gallery)m_toolbarsMenu->insertAction(before,gallery);
-        if(close)m_toolbarsMenu->insertAction(before,close);
+        if(home)m_toolbarsMenu->insertAction(before,home);
     }
     static QString inlinePreference(){return QStringLiteral("MobileStudio/extendDrawingToolbar");}
     static bool inlineEnabled(){return QSettings().value(inlinePreference(),true).toBool();}
