@@ -76,11 +76,30 @@ int main(int argc,char **argv){
   check(settings.value(prefix+"toolbars")==before,"reopening changed saved phone arrangement");
   if(width==360)host.grab().save("/tmp/studio-phone-layout.png");
   QToolButton *opener=nullptr;for(auto *button:canvas->findChildren<QToolButton*>())
-   if(button->property("_mobileToolbarCommandId").toString()=="home")opener=button;
-  check(opener,"Home opener missing");QMenu menu("Home");menu.addAction("Open");menu.addAction("Save");
+   if(button->objectName()=="_mobileNativeMoreButton")opener=button;
+  check(opener && opener->isVisible(),"unified launcher missing");
+  for(auto *button:canvas->findChildren<QToolButton*>())if(button->property("_mobileToolbarCommandId").toString()=="home")
+   check(button->isHidden(),"duplicate Home button still consumes toolbar space");QMenu menu("Home");menu.addAction("Open");menu.addAction("Save");
   auto *panel=mobileShowActionList(canvas,opener,menu,&host,[](const QVariant&){});QTest::qWait(40);
   check(panel && panel->geometry().top()>=MobileNativeCommandLayout::overlayBounds(canvas).top(),"top toolbar menu opened behind toolbar rows");
   panel->close();QTest::qWait(10);
+ }
+ {
+  QSettings().clear();QMainWindow host;host.resize(360,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);
+  QPixmap pixel(24,24);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host),paint("Paint",&host),toolList("Drawing tools",&host);home.setIcon(icon);paint.setIcon(icon);toolList.setIcon(icon);
+  QMenu preferences(&host);preferences.setObjectName("mobileSettingsGroup");preferences.addAction("Settings");preferences.addAction("Keyboard shortcuts");auto *presets=preferences.addAction("Settings presets");presets->setObjectName("mobileSettingsPresets");
+  QMenu drawing("Drawing",&host),selection("Selection",&host),view("Canvas View",&host);QAction commands("All Krita Commands",&host);
+  for(auto *action:{drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands})action->setProperty("mobileToolsTab",true);
+  auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,{{"paint",&paint},{"tools",&toolList}},{"paint","tools"},{preferences.menuAction(),drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands});
+  QAction gallery("Home gallery",&host),close("Close current canvas",&host);layout->setHomeActions(&gallery,&close);host.show();QTest::qWait(80);
+  auto *main=canvas->findChild<QMenu*>("_mobileNativeSettingsMenu");auto *tools=main->findChild<QMenu*>("_mobileNativeToolsMenu");
+  check(main->actions()[0]==&gallery && main->actions()[1]==&close,"navigation not integrated into Main menu");
+  QStringList names;for(auto *action:tools->actions())names.append(action->text());
+  check(names==QStringList({"Drawing commands","Drawing","Selection","Canvas View","All Krita Commands"}),"Tools menu grouping contains duplicate tools or misplaced settings");
+  names.clear();for(auto *action:main->actions())names.append(action->text());
+  check(names.contains("Settings") && names.contains("Keyboard shortcuts") && !names.contains("New") && !names.contains("Open") && !names.contains("Save"),"Main settings/navigation grouping incorrect");
+  home.setText("Home shortcut");QTest::qWait(10);
+  for(auto *b:canvas->findChildren<QToolButton*>())if(b->property("_mobileToolbarCommandId").toString()=="home")check(b->isHidden(),"legacy Home reappeared after shortcut/action change");
  }
  qInfo("PASS: 240–540px phone toolbar wrapping, minimal commands, half-row sliders, horizontal Layers defaults and saved layout retention");
 }

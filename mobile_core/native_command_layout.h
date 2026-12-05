@@ -80,7 +80,8 @@ public:
         auto *row=new QHBoxLayout(layout->m_toolbar);
         row->setContentsMargins(0,0,0,0);
         row->setSpacing(1);
-        row->addWidget(layout->makeButton(layout->m_toolbar,home,QStringLiteral("home")));
+        auto *legacyHome=layout->makeButton(layout->m_toolbar,home,QStringLiteral("home"));
+        legacyHome->setProperty("_mobileMergedHome",true);legacyHome->hide();row->addWidget(legacyHome);
 
         layout->m_scroll=new QScrollArea(layout->m_toolbar);
         layout->m_scroll->setObjectName(QStringLiteral("_mobileNativeCommandScroll"));
@@ -92,13 +93,13 @@ public:
         MobileTouchScroll::configure(layout->m_scroll);
         row->addWidget(layout->m_scroll,1);
 
-        auto *settings=new QAction(settingsIcon,QObject::tr("Settings and commands"),layout);
+        auto *settings=new QAction(settingsIcon,QObject::tr("Home, settings and tools"),layout);
         auto *more=layout->makeButton(layout->m_toolbar,settings,QStringLiteral("settings-menu"));
         more->setObjectName(QStringLiteral("_mobileNativeMoreButton"));
         row->addWidget(more);
         auto *menu=new QMenu(more);
         menu->setObjectName(QStringLiteral("_mobileNativeSettingsMenu"));
-        menu->setTitle(QObject::tr("Settings and commands"));
+        menu->setTitle(QObject::tr("Home, settings and tools"));
         QObject::connect(settings,&QAction::triggered,menu,[canvas,more,menu]() {
             const bool tools=QSettings().value(QStringLiteral("MobileStudio/settingsMenuTab"),menu->property("mobileActiveTab")).toInt()==1;
             auto *tab=tools?menu->findChild<QMenu*>(QStringLiteral("_mobileNativeToolsMenu")):menu;
@@ -136,9 +137,11 @@ public:
             if(auto action=commands.value(id))drawing->addAction(action);
         drawing->menuAction()->setVisible(!drawing->isEmpty());
         drawing->menuAction()->setProperty("mobileToolsTab",true);
+        for(auto *action:preferences->actions())if(action->objectName()==QStringLiteral("mobileSettingsPresets")) {
+            preferences->removeAction(action);preferences->addAction(action);break;
+        }
         for(auto *action:preferences->actions())
             (action->property("mobileToolsTab").toBool()?toolsTab:menu)->addAction(action);
-        if(auto tools=commands.value(QStringLiteral("tools")))toolsTab->addAction(tools);
         layout->m_toolbarsMenu=menu;
         for(QAction *action:moreActions) {
             if(!action || action==preferences->menuAction())continue;
@@ -194,6 +197,14 @@ public:
         return layout;
     }
 
+    void setHomeActions(QAction *gallery,QAction *close)
+    {
+        if(!m_toolbarsMenu)return;
+        const auto actions=m_toolbarsMenu->actions();
+        auto *before=actions.isEmpty()?nullptr:actions.first();
+        if(gallery)m_toolbarsMenu->insertAction(before,gallery);
+        if(close)m_toolbarsMenu->insertAction(before,close);
+    }
     static QString inlinePreference(){return QStringLiteral("MobileStudio/extendDrawingToolbar");}
     static bool inlineEnabled(){return QSettings().value(inlinePreference(),true).toBool();}
     void setInlineEnabled(bool enabled){
@@ -619,7 +630,7 @@ private:
             QString label=action->text();
             label.remove(QLatin1Char('&'));
             button->setAccessibleName(label);
-            button->setVisible(action->isVisible());
+            button->setVisible(action->isVisible() && !button->property("_mobileMergedHome").toBool());
             button->setToolButtonStyle(action->icon().isNull()?
                 Qt::ToolButtonTextOnly:Qt::ToolButtonIconOnly);
             const int width=action->icon().isNull() && !vertical && !square?
@@ -719,14 +730,14 @@ private:
         QRect rect=MobileCanvasLayoutEditor::absolute(bar.placement,bounds);
         const bool vertical=verticalEdge(bar.edge);
         const int breadth=bar.target+2+(history?historyThickness:0);
-        const int minimumLength=frame==m_toolbar?2*bar.target+4:bar.target+2;
+        const int minimumLength=frame==m_toolbar?bar.target+4:bar.target+2;
         const int available=vertical?bounds.height():bounds.width();
         const auto *scroll=frame==m_toolbar?m_scroll:
             static_cast<QScrollArea*>(frame->layout()->itemAt(0)->widget());
         const auto *commands=scroll->widget();
         const int commandLength=commands?(vertical?commands->height():commands->width()):0;
         if(frame!=m_toolbar && commandLength<=0)return {};
-        const int padding=frame==m_toolbar?2*bar.target+4:2;
+        const int padding=frame==m_toolbar?bar.target+4:2;
         const int savedLength=vertical?rect.height():rect.width();
         const int length=qMin(padding+commandLength,qMin(available,qMax(minimumLength,savedLength)));
         const int cross=qMin(breadth,vertical?bounds.width():bounds.height());
@@ -829,10 +840,10 @@ private:
                 const bool finalVertical=vertical!=rotated;
                 const int cross=finalVertical?requested.width():requested.height();
                 const int target=qBound(30,cross-2-strip,72);
-                int length=index==0?2*target+4:2;
+                int length=index==0?target+4:2;
                 for(int hint:textWidths)length+=finalVertical?target:qMax(target,hint);
                 length+=qMax(0,textWidths.size()-1)*spacing;
-                const int minimum=index==0?2*target+4:target+2;
+                const int minimum=index==0?target+4:target+2;
                 const int requestedLength=finalVertical?requested.height():requested.width();
                 length=extended?requestedLength:qMin(length,qMax(minimum,requestedLength));
                 length=qMin(length,finalVertical?bounds.height():bounds.width());
@@ -889,7 +900,7 @@ private:
         const QMargins margins=row->contentsMargins();
         const int length=(vertical?frame->height()-margins.top()-margins.bottom():frame->width()-margins.left()-margins.right())-2;
         const int cross=qMax(1,(vertical?frame->width()-margins.left()-margins.right():frame->height()-margins.top()-margins.bottom())-2);
-        const int extra=length-extent-(frame==m_toolbar?2*bar.target:0);
+        const int extra=length-extent-(frame==m_toolbar?bar.target:0);
         if(enabled && extra>=64) {
             scroll->setFixedSize(vertical?QSize(cross,extent):QSize(extent,cross));
             size->setOrientation(vertical?Qt::Vertical:Qt::Horizontal);opacity->setOrientation(vertical?Qt::Vertical:Qt::Horizontal);
@@ -917,7 +928,7 @@ private:
         const bool mainVertical=verticalEdge(main.edge);
         const auto *home=row->itemAt(0)->widget();
         const auto *settings=m_toolbar->findChild<QToolButton*>(QStringLiteral("_mobileNativeMoreButton"));
-        const int pinned=mainVertical?home->height()+settings->height():home->width()+settings->width();
+        const int pinned=(home->isHidden()?0:(mainVertical?home->height():home->width()))+(mainVertical?settings->height():settings->width());
         const auto *commands=m_scroll->widget();
         const int stripLength=commands?(mainVertical?commands->height():commands->width()):0;
         const bool historyAvailable=m_historyEnabled && !m_canvasOnly && !m_recentColors.isEmpty();
@@ -1115,7 +1126,7 @@ private:
     int adaptiveTarget(const QRect &bounds) const
     {
         const int length=verticalEdge(m_bars.first().edge)?bounds.height():bounds.width();
-        return MobileWorkspaceProfiles::toolbarTarget(length-2,m_defaults.size()+2);
+        return MobileWorkspaceProfiles::toolbarTarget(length-2,m_defaults.size()+1);
     }
 
     void rebuild()
@@ -1140,6 +1151,7 @@ private:
         auto *homeEffect=new QGraphicsOpacityEffect(home);
         homeEffect->setOpacity(main.homeOpacity/100.0);
         home->setGraphicsEffect(homeEffect);
+        home->hide();
         for(const auto &name:{QStringLiteral("_mobileInlineSize"),QStringLiteral("_mobileInlineOpacity")})
             if(auto *old=m_toolbar->findChild<MobileInlineBrushSlider*>(name)){mainRow->removeWidget(old);delete old;}
         mainRow->setSizeConstraint(QLayout::SetNoConstraint);

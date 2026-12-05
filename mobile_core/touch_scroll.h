@@ -87,8 +87,9 @@ protected:
             if(!widget || !widget->rect().contains(mouse->pos()))return false;
             // Dedicated toolbar drag buttons own their complete
             // touch/mouse transaction (tap, inline slider and color
-            // sampler). Never delay or replay their events here.
-            if(widget->property("_mobileToolbarDragControl").toBool())
+            // sampler). Hold controls likewise need the live press for their timer.
+            // Never delay or replay these transactions here.
+            if(widget->property("_mobileToolbarDragControl").toBool() || widget->property("_mobileHoldControl").toBool())
                 return false;
             QAbstractScrollArea *area=nullptr;
             for(auto *parent=widget->parentWidget();parent;parent=parent->parentWidget()) {

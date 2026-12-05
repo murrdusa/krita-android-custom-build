@@ -2,6 +2,12 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 5 — unified navigation and settings
+
+- One visible Home/Settings/Tools launcher replaces the two pinned toolbar buttons, including saved/custom toolbar layouts. Main begins Home gallery and Close current canvas, followed by universal Settings, Keyboard shortcuts, separate Edit UI Layout/Customize toolbar commands, presets and advanced document/filter actions. New/Open/Save are removed from the former Home menu; native document actions remain available through advanced controls. Tools contains Drawing commands, Drawing, Selection, Canvas View, All Krita Commands; the duplicate dedicated Drawing tools row is removed (tool browser remains within Drawing commands and its toolbar icon).
+- Universal Settings reuses the actual existing workspace and input builders in one anchored page with a compact category selector: Panels, Toolbar gestures, Touch & pen, Buttons. Last category is remembered; legacy input-settings shortcut IDs open Touch & pen. Existing preference keys and live input callbacks are retained. Workspace behavior changes still apply through Done/Back. Keyboard shortcuts remain adjacent in the Main settings grouping.
+- Native Save/Discard/Cancel transaction remains intact. The confirmation now uses the same anchored menu page, and discard requires 1 second. Dedicated hold controls bypass deferred tap replay so the hold timer receives the live press; short holds, Back/outside and owner destruction must cancel. Autosave/recovery and explicit discard semantics are unchanged.
+- Real portrait layout/menu grouping regression and production close-prompt regression pass locally. Added close regression to the existing PC gate (14 executables). Android compile and device checks pending. Public publication remains paused.
 ## December 5 — hold Layers toolbar icon to keep open
 
 - User changed the requested hold target from Layers + to the Layers toolbar icon before commit; + remains untouched. The existing shared toolbar hold channel now toggles MobileStudio/keepLayersOpen, shows a brief native status message and updates the icon tooltip. Enabling retention while Layers is collapsed opens it; disabling retention leaves it visible until the next outside action. Normal tap retains the existing panel visibility toggle. Workspace Settings uses the same persisted preference.

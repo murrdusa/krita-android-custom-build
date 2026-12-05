@@ -187,7 +187,7 @@ public:
         auto *commandsAction=makeAction("All Krita Commands");
         commandsAction->setObjectName(QStringLiteral("mobileBrowseCommands"));
         commandsAction->setProperty("mobileExcludeToolbarPicker",true);
-        auto *settingsAction=makeAction("Workspace Settings");
+        auto *settingsAction=makeAction("Settings");
         auto *inputAction=makeAction("Touch, Pressure & Buttons");
         auto *keyboardAction=makeAction("Keyboard shortcuts");
         const auto studioIcon=[](const char *name) {
@@ -501,7 +501,7 @@ public:
             colorWheelAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showColorWheel"));
             lightingSphereAction->setChecked(workspace->floatingColorEnabled("MobileStudio/showLightingSphere"));
         });
-        preferences->addActions({settingsAction,inputAction,keyboardAction});
+        preferences->addActions({settingsAction,keyboardAction});
         auto *wheelHistory=new QAction(QObject::tr("Show recent colors below floating wheel"),preferences);
         workspace->bindWheelHistory(wheelHistory);
         wheelHistory->setProperty("mobileKeepMenuOpen",true);
@@ -510,14 +510,14 @@ public:
         workspace->bindFloatingColorActions(colorWheelAction,lightingSphereAction,wheelHistory);
         preferences->addAction(presetsAction);
         for(auto *action:{viewMenu->menuAction(),selectionMenu->menuAction(),drawingMenu->menuAction(),
-                          commandsAction,keyboardAction,toolsAction})action->setProperty("mobileToolsTab",true);
+                          commandsAction})action->setProperty("mobileToolsTab",true);
         commandsAction->setProperty("mobileSettingsPage",true);
         toolsAction->setText(QObject::tr("Drawing tools"));
         QList<QAction*> moreActions{preferences->menuAction()};
         for(auto *menu:{filtersMenu,documentMenu,drawingMenu,selectionMenu,viewMenu})
             if(!menu->isEmpty())moreActions.append(menu->menuAction());
         moreActions.append(commandsAction);
-        moreActions.append(exitAction);
+        documentMenu->addAction(exitAction);
         MobileNativeCommandLayout::Commands toolbarCommands;
         for(auto *action:nativeBridge.availableActions()) {
             if(!action || action->objectName().isEmpty() || action->menu() ||
@@ -695,15 +695,15 @@ public:
                     qWarning() << "Independent Krita close canceled or rejected";
             });
         });
-        auto *homeMenu=new QMenu(QObject::tr("Home"),window);
-        auto *galleryAction=homeMenu->addAction(QObject::tr("Home gallery"));
+        auto *galleryAction=new QAction(QObject::tr("Home gallery"),window);
         QObject::connect(galleryAction,&QAction::triggered,window,[guardedHome](){if(guardedHome)guardedHome->showHome();});
-        auto *closeToHome=homeMenu->addAction(QObject::tr("Close current canvas and go Home"));
-        homeMenu->addActions({newAction,openAction,saveAction});
-        QObject::connect(homeAction,&QAction::triggered,window,[window,homeMenu,homeAction](){
-            auto *canvas=window->centralWidget();QWidget *anchor=nullptr;
-            for(auto *button:canvas->findChildren<QToolButton*>())if(button->defaultAction()==homeAction){anchor=button;break;}
-            mobileShowMenu(canvas,anchor,homeMenu);
+        auto *closeToHome=new QAction(QObject::tr("Close current canvas"),window);
+        if(commandLayout)commandLayout->setHomeActions(galleryAction,closeToHome);
+
+        // Saved Home shortcuts use the same single toolbar launcher.
+        QObject::connect(homeAction,&QAction::triggered,window,[window](){
+            if(auto *button=window->centralWidget()->findChild<QToolButton*>(QStringLiteral("_mobileNativeMoreButton")))
+                if(button->defaultAction())button->defaultAction()->trigger();
         });
         QObject::connect(closeToHome,&QAction::triggered,window,
                          [alive,guardedHome,documents,deferViewCommand]() {
