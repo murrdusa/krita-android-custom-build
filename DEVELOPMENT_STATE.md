@@ -2,6 +2,10 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 5 — hold Layers toolbar icon to keep open
+
+- User changed the requested hold target from Layers + to the Layers toolbar icon before commit; + remains untouched. The existing shared toolbar hold channel now toggles MobileStudio/keepLayersOpen, shows a brief native status message and updates the icon tooltip. Enabling retention while Layers is collapsed opens it; disabling retention leaves it visible until the next outside action. Normal tap retains the existing panel visibility toggle. Workspace Settings uses the same persisted preference.
+- Extended the shared gesture regression: hold toggles/persists retention twice without triggering the checkable panel action, tap toggles visibility without retention, and swipe does neither. Passes locally with existing toolbar lifetime regressions. Added this executable to the PC lifecycle gate (13 total). Android compilation/device verification pending. Automatic public publication remains paused.
 ## December 5 — reported Color picker crash and delayed canvas opening
 
 - Fold6 Android 17 report at 08:03 EST matches PC native library build ID `910bc77f2e94af5eac270af5f493ca33aeeceb70`. Addresses `0xc75a98`, `0xbcf374`, `0xc71c24` resolve to lighting-role refresh at `color_workspace.h:278`, workspace foreground following, and picker foreground selection. Shared menu fitting moves QFormLayout labels into full-width groups; the next foreground change called `labelForField()` on the old form row and dereferenced null. The picker now retains the actual Value-label widget before fitting, preserving Object/Highlight/Shadow visibility.

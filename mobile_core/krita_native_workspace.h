@@ -381,6 +381,18 @@ public:
         raiseOverlays();
     }
 
+    void toggleKeepLayersOpen()
+    {
+        if(!m_engine.hasDocument())return;
+        m_keepLayers=!m_keepLayers;
+        QSettings().setValue(QStringLiteral("MobileStudio/keepLayersOpen"),m_keepLayers);
+        if(m_keepLayers && m_layersCollapsed)toggleLayers();
+        if(m_layers)wakePanel(m_layers);
+        syncPanelActions();
+        if(auto *view=m_engine.manager())
+            view->showFloatingMessage(m_keepLayers?tr("Layers stay open"):tr("Layers close automatically"),QIcon());
+    }
+
     void toggleLayers()
     {
         if(!m_host || !m_engine.hasDocument() || m_canvasOnly)return;
@@ -2422,6 +2434,7 @@ private:
             action->setChecked(open);
         };
         sync(m_layersAction,m_layers && m_layers->isVisible());
+        if(m_layersAction)m_layersAction->setToolTip(m_keepLayers?tr("Layers stay open. Hold to allow automatic closing."):tr("Layers. Hold to keep open."));
         sync(m_colorAction,m_colorPopup && m_colorPopup->isVisible());
         sync(m_optionsAction,(m_toolOptions && m_toolOptions->isVisible()) ||
                              (m_brushOptions && m_brushOptions->isVisible()));

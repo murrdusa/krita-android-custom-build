@@ -253,4 +253,27 @@ int main(int argc,char **argv)
     QApplication::sendEvent(cancelButton.data(),&deactivate);
     require(!cancelButton && cancelTeardowns==1,
             "window deactivation must not forward an event to a deleted toolbar button");
+    // Layers uses the hold channel for retention, independently of its
+    // checkable QAction, which still represents panel visibility on a tap.
+    QAction layersAction("Layers",&app);layersAction.setCheckable(true);
+    int layerTaps=0,layerHolds=0;bool keepLayers=false;
+    MobileToolbarGestureButton layersButton(nullptr,QStringLiteral("layers"),false,{}, {},[&]() {
+        ++layerHolds;keepLayers=!keepLayers;
+        QSettings().setValue(QStringLiteral("MobileStudio/keepLayersOpen"),keepLayers);
+    });
+    layersButton.setDefaultAction(&layersAction);layersButton.resize(48,48);layersButton.show();
+    QObject::connect(&layersAction,&QAction::triggered,&app,[&](){++layerTaps;});
+    QApplication::processEvents();
+    for(int i=0;i<2;++i) {
+        mouse(&layersButton,QEvent::MouseButtonPress,QPoint(20,20));QTest::qWait(480);
+        mouse(&layersButton,QEvent::MouseButtonRelease,QPoint(20,20));
+        require(layerHolds==i+1 && layerTaps==0 && !layersAction.isChecked(),"Layers hold also toggled panel visibility");
+        require(keepLayers==(i==0) && QSettings().value(QStringLiteral("MobileStudio/keepLayersOpen")).toBool()==keepLayers,"Layers retention toggle did not persist");
+    }
+    mouse(&layersButton,QEvent::MouseButtonPress,QPoint(20,20));mouse(&layersButton,QEvent::MouseButtonRelease,QPoint(20,20));
+    require(layerTaps==1 && layersAction.isChecked() && !keepLayers,"Layers tap changed retention instead of panel visibility");
+    mouse(&layersButton,QEvent::MouseButtonPress,QPoint(20,20));mouse(&layersButton,QEvent::MouseMove,QPoint(100,20));QTest::qWait(480);
+    mouse(&layersButton,QEvent::MouseButtonRelease,QPoint(100,20));
+    require(layerHolds==2 && layerTaps==1,"Layers swipe became a hold or tap");
+    qInfo("PASS: shared toolbar gestures and independent Layers tap/hold persistence");
 }
