@@ -2,6 +2,11 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 5 — portrait install diagnosis and restored factory migration
+
+- Connected phone reports 369×869 Qt workspace dimensions (correctly narrow portrait), but installed base.apk SHA256 is 8ca650bd48fb51561913d744bd9e68111fed7c76d38234ba3a8b7258ba6cbebe: the older 00372e2 menu build, not the uploaded 80032e6 portrait build. Use a uniquely named release APK for the corrected link to distinguish cached/previous downloads.
+- Added a one-time migration for the exact unedited old single-left factory toolbar on narrow phones. Before upgrading, retain previousPhoneDefault layout backup. Custom command membership, toolbar appearance/placement, horizontal Layers and panel placements are preserved. Fresh phone defaults carry the migration marker. Android restore/reinstall can otherwise bring back the old default profile.
+- Portrait regression passes including restored factory, backup, one-time behavior and custom-toolbar/panel preservation. Compilation/publication pending. Settings backed up locally as work/portrait-settings-before-fix.conf. Open phone drawing has not been changed.
 ## December 5 — portrait-phone default for friend testing
 
 - New narrow/tall screen profiles (logical width <600px and height >=1.55×width) use stacked full-width top toolbars: Home/Settings, Paint/Eraser/Blend, Tools, Layers; second row Color/Brush Options plus the existing Size/Opacity sliders. Extra command rows appear at especially narrow widths to reserve at least half the slider row for adjustments. Only these requested tools are shown; other native commands remain available through menus. Toolbars remain editable; saved layouts are preserved and Restore defaults for this screen selects the new default.

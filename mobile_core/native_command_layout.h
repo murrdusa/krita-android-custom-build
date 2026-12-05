@@ -439,6 +439,7 @@ private:
     {
         m_bars={defaultBar()};
         QSettings settings;
+        MobileWorkspaceProfiles::upgradePhoneDefault(settings,m_profile,m_profileSize);
         bool hadInline=false;for(const auto &value:settings.value(settingsKey()).toList())if(value.toMap().contains(QStringLiteral("extend")))hadInline=true;
         if(!settings.contains(settingsKey()) && !settings.contains(
             MobileWorkspaceProfiles::group(m_profile)+QStringLiteral("primaryToolbarCommands"))) {

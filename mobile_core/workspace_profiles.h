@@ -250,9 +250,36 @@ inline QVariantMap phonePortraitLayout(const QSize &size)
         {QStringLiteral("layersCollapsed"),true},{QStringLiteral("showSizeSlider"),false},
         {QStringLiteral("showOpacitySlider"),false}};
     // These older migrations add commands or merge bars; this preset supersedes them.
-    for(const auto *key:{"topBarNavigationV1","selectionToolbarV1","compactToolbarV1","singleLeftToolbarV1","inlinePerToolbarV1"})
+    for(const auto *key:{"topBarNavigationV1","selectionToolbarV1","compactToolbarV1","singleLeftToolbarV1","inlinePerToolbarV1","phonePortraitDefaultV1"})
         layout.insert(QString::fromLatin1(key),true);
     return layout;
+}
+
+// Android reinstall/backup can restore the old factory side rail. Upgrade only
+// that exact unedited default, retaining its previous layout for recovery.
+inline bool upgradePhoneDefault(QSettings &settings,const QString &screen,const QSize &size)
+{
+    if(!narrowPhone(size))return false;
+    const QString prefix=group(screen);
+    const QString marker=prefix+QStringLiteral("phonePortraitDefaultV1");
+    if(settings.value(marker,false).toBool())return false;
+    const auto bars=settings.value(prefix+QStringLiteral("toolbars")).toList();
+    if(bars.size()!=1)return false;
+    const auto bar=bars.first().toMap();
+    const auto factory=singleToolbarPreset().value(QStringLiteral("layout")).toMap().value(QStringLiteral("toolbars")).toList().first().toMap();
+    if(bar.value(QStringLiteral("commands")).toStringList()!=factory.value(QStringLiteral("commands")).toStringList() ||
+       bar.value(QStringLiteral("edge")).toInt()!=2 || bar.value(QStringLiteral("placement")).toRectF().isValid() ||
+       !settings.value(prefix+QStringLiteral("canvasPanelPlacements")).toMap().isEmpty())return false;
+    const QVariantMap expected{{QStringLiteral("target"),40},{QStringLiteral("icon"),36},{QStringLiteral("spacing"),0},
+        {QStringLiteral("opacity"),66},{QStringLiteral("alignment"),0},{QStringLiteral("colorHistory"),false},
+        {QStringLiteral("extend"),true},{QStringLiteral("settingsBeforeCommands"),true}};
+    for(auto it=expected.cbegin();it!=expected.cend();++it)
+        if(bar.value(it.key(),it.value())!=it.value())return false;
+    if(settings.value(prefix+QStringLiteral("layersHorizontal"),false).toBool())return false;
+    settings.setValue(prefix+QStringLiteral("previousPhoneDefault"),capturePreset(settings,screen).value(QStringLiteral("layout")));
+    const auto layout=phonePortraitLayout(size);
+    for(auto it=layout.cbegin();it!=layout.cend();++it)settings.setValue(prefix+it.key(),it.value());
+    settings.setValue(marker,true);return true;
 }
 
 inline void applyPreset(QSettings &settings,const QString &screen,const QSize &size,

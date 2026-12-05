@@ -12,6 +12,21 @@ int main(int argc,char **argv){
  check(!MobileWorkspaceProfiles::narrowPhone({928,1080}) && !MobileWorkspaceProfiles::narrowPhone({600,1000}) && !MobileWorkspaceProfiles::narrowPhone({800,360}),"phone preset applies to unfolded/tablet/landscape");
  check(!MobileWorkspaceProfiles::matches({320,900},{280,900}) && !MobileWorkspaceProfiles::matches({260,900},{250,900}),"workspace tolerance reused rows that no longer fit");
  check(MobileWorkspaceProfiles::matches({360,900},{350,900}),"small safe phone resize duplicated its profile");
+ // An Android-restored old factory profile must upgrade without clearing data.
+ {
+  QSettings settings;const QString id=QStringLiteral("restored-phone"),prefix=MobileWorkspaceProfiles::group(id);
+  const auto old=MobileWorkspaceProfiles::singleToolbarPreset().value(QStringLiteral("layout")).toMap();
+  for(auto it=old.cbegin();it!=old.cend();++it)settings.setValue(prefix+it.key(),it.value());
+  check(MobileWorkspaceProfiles::upgradePhoneDefault(settings,id,{369,869}),"restored factory phone layout was not upgraded");
+  check(settings.value(prefix+"toolbars").toList().size()==2 && settings.value(prefix+"layersHorizontal").toBool(),"migration did not select portrait rows and horizontal Layers");
+  check(!settings.value(prefix+"previousPhoneDefault").toMap().isEmpty(),"migration did not back up previous layout");
+  check(!MobileWorkspaceProfiles::upgradePhoneDefault(settings,id,{369,869}),"phone default migrated more than once");
+  settings.clear();auto custom=old.value("toolbars").toList();auto bar=custom.first().toMap();bar.insert("opacity",75);custom[0]=bar;settings.setValue(prefix+"toolbars",custom);
+  check(!MobileWorkspaceProfiles::upgradePhoneDefault(settings,id,{369,869}) && settings.value(prefix+"toolbars")==custom,"migration overwrote customized toolbar");
+  settings.clear();for(auto it=old.cbegin();it!=old.cend();++it)settings.setValue(prefix+it.key(),it.value());
+  settings.setValue(prefix+"canvasPanelPlacements",QVariantMap{{"layers",QRectF(.5,.3,.2,.5)}});
+  check(!MobileWorkspaceProfiles::upgradePhoneDefault(settings,id,{369,869}),"migration overwrote custom panel placement");
+ }
  for(int width:{240,280,320,360,412,540}){
   QSettings().clear();QMainWindow host;host.resize(width,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);
   QPixmap pixel(32,32);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host);home.setIcon(icon);
