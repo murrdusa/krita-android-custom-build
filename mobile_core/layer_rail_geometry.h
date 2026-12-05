@@ -3,10 +3,19 @@
 
 #include <QList>
 #include <QRect>
+#include <QWidget>
 #include <algorithm>
 
 namespace MobileLayerRailGeometry
 {
+// Orientation changes defer tile rebuilding. A previous vertical tile can
+// still exist while the horizontal viewport is already active.
+inline QRect rowRect(const QWidget *row,const QWidget *viewport)
+{
+    if(!row || !viewport || row->isHidden() || !viewport->isAncestorOf(row))return {};
+    return QRect(viewport->mapFromGlobal(row->mapToGlobal(QPoint())),row->size());
+}
+
 inline int tileExtent(int thickness,bool horizontal,bool group,bool mask)
 {
     if(group)return 38;

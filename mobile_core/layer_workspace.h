@@ -2095,8 +2095,7 @@ private:
     {
         if(!m_horizontalRail)return m_tree->visualItemRect(item);
         auto *frame=m_rowFrames.value(item->data(0,Qt::UserRole).toInt()).data();
-        if(!frame || frame->isHidden())return {};
-        return QRect(frame->mapTo(railViewport(),QPoint()),frame->size());
+        return MobileLayerRailGeometry::rowRect(frame,railViewport());
     }
 
     QTreeWidgetItem *layerAt(const QPoint &point) const

@@ -37,6 +37,17 @@ int main(int argc,char **argv){
   const auto rail=MobileLayerRailGeometry::expand(anchor,room,180,true,false,{first,second,camera});
   check(rail.isValid() && rail.width()==180 && rail.top()>second.bottom(),"camera-displaced toolbar rows collapsed horizontal Layers");
  }
+ {
+  QWidget host;host.resize(400,300);QWidget oldViewport(&host);oldViewport.setGeometry(0,0,100,200);
+  QScrollArea horizontal(&host);horizontal.setGeometry(110,0,280,100);horizontal.setWidgetResizable(true);
+  auto *body=new QWidget;body->setMinimumSize(500,80);horizontal.setWidget(body);
+  auto *row=new QWidget(&oldViewport);row->setGeometry(130,10,60,40);host.show();row->show();QTest::qWait(20);
+  check(!MobileLayerRailGeometry::rowRect(row,horizontal.viewport()).isValid(),"stale vertical tile mapped into horizontal viewport");
+  row->setParent(body);row->setGeometry(130,10,60,40);row->show();horizontal.horizontalScrollBar()->setValue(100);QTest::qWait(20);
+  const auto rect=MobileLayerRailGeometry::rowRect(row,horizontal.viewport());
+  check(rect.isValid() && rect.size()==QSize(60,40) && rect.x()==30,"current horizontal tile mapping or scroll offset incorrect");
+  row->hide();check(!MobileLayerRailGeometry::rowRect(row,horizontal.viewport()).isValid(),"hidden tile retained a thumbnail rectangle");
+ }
  for(int width:{240,280,320,360,412,540}){
   QSettings().clear();QMainWindow host;host.resize(width,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);
   QPixmap pixel(32,32);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host);home.setIcon(icon);
