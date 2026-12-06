@@ -32,6 +32,33 @@ int main(int argc,char **argv)
     if(mobilePickAction(&window,menu)!=mask || phase!=3)return 1;
     click.stop();
 
+    // A long modal action list must stay inside the host after the
+    // deferred content-sizing pass, with its last action reachable.
+    window.resize(350,360);
+    QMenu longMenu(QStringLiteral("More layer options"));
+    QAction *last=nullptr;
+    for(int i=0;i<24;++i)
+        last=longMenu.addAction(QStringLiteral("Layer action %1").arg(i));
+    bool bounded=false;
+    bool scrollable=false;
+    QTimer::singleShot(120,&window,[&]() {
+        auto *dialog=qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        auto *list=dialog?dialog->findChild<QListWidget*>():nullptr;
+        if(!list)return;
+        const QRect bounds(window.mapToGlobal(QPoint(0,0)),window.size());
+        bounded=bounds.contains(QRect(dialog->mapToGlobal(QPoint(0,0)),dialog->size()));
+        scrollable=list->verticalScrollBar()->maximum()>0;
+        auto *item=list->item(list->count()-1);
+        list->scrollToItem(item,QAbstractItemView::PositionAtBottom);
+        const QPoint pos=list->visualItemRect(item).center();
+        QMouseEvent press(QEvent::MouseButtonPress,pos,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+        QMouseEvent release(QEvent::MouseButtonRelease,pos,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+        QApplication::sendEvent(list->viewport(),&press);
+        QApplication::sendEvent(list->viewport(),&release);
+    });
+    if(mobilePickAction(&window,longMenu)!=last || !bounded || !scrollable)return 8;
+    window.resize(360,600);
+
     QWidget anchor(&window);
     anchor.setGeometry(100,50,80,40);
     anchor.show();

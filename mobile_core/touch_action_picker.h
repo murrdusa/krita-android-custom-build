@@ -52,6 +52,15 @@ inline QAction *mobilePickAction(QWidget *parent,const QMenu &menu)
     const QSize area=parent->window()->size();
     dialog->resize(qMin(320,qMax(1,area.width()-24)),
                   qMin(84+44*qMin(8,actions.size()),qMax(1,area.height()-24)));
+    dialog->setMaximumSize((area-QSize(24,24)).expandedTo(QSize(1,1)));
+    // styleMenuDialog sizes the content asynchronously. Recenter after
+    // that resize so a long list cannot grow past the host's bottom edge.
+    QTimer::singleShot(0,dialog.data(),[dialog,host]() {
+        if(!dialog || !host)return;
+        auto *window=host->window();
+        const QRect bounds(window->mapToGlobal(QPoint(0,0)),window->size());
+        dialog->move(bounds.center()-QPoint(dialog->width()/2,dialog->height()/2));
+    });
     const int result=dialog->exec();
     if(!dialog || !host || result!=QDialog::Accepted ||
        !selected || !selected->isEnabled())return nullptr;
