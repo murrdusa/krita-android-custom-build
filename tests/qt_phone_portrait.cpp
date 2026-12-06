@@ -14,6 +14,25 @@ int main(int argc,char **argv){
  check(!MobileWorkspaceProfiles::narrowPhone({928,1080}) && !MobileWorkspaceProfiles::narrowPhone({600,1000}) && !MobileWorkspaceProfiles::narrowPhone({800,360}),"phone preset applies to unfolded/tablet/landscape");
  check(!MobileWorkspaceProfiles::matches({320,900},{280,900}) && !MobileWorkspaceProfiles::matches({260,900},{250,900}),"workspace tolerance reused rows that no longer fit");
  check(MobileWorkspaceProfiles::matches({360,900},{350,900}),"small safe phone resize duplicated its profile");
+ // Empty transient viewport dimensions must not match or overwrite a saved layout.
+ {
+  QSettings settings;
+  const QString id=QStringLiteral("valid-viewport");
+  const QString prefix=MobileWorkspaceProfiles::group(id);
+  const QSize original(360,900);
+  MobileWorkspaceProfiles::remember(settings,id,original);
+  settings.setValue(prefix+QStringLiteral("layersCollapsed"),true);
+  for(const QSize invalid:{QSize(),QSize(0,900),QSize(360,0),QSize(0,0)}) {
+   check(!MobileWorkspaceProfiles::matches(invalid,invalid),"empty viewport matched a profile");
+   MobileWorkspaceProfiles::remember(settings,id,invalid);
+   MobileWorkspaceProfiles::remember(settings,QStringLiteral("invalid-viewport"),invalid);
+   check(settings.value(prefix+QStringLiteral("size")).toSize()==original,"empty viewport overwrote profile dimensions");
+   check(MobileWorkspaceProfiles::saved(settings)==QStringList{id},"empty viewport registered a new profile");
+   check(MobileWorkspaceProfiles::closest(settings,invalid).isEmpty(),"empty viewport resolved to a saved profile");
+  }
+  check(settings.value(prefix+QStringLiteral("layersCollapsed")).toBool(),"viewport rejection altered layout settings");
+  settings.clear();
+ }
  // An Android-restored old factory profile must upgrade without clearing data.
  {
   QSettings settings;const QString id=QStringLiteral("restored-phone"),prefix=MobileWorkspaceProfiles::group(id);

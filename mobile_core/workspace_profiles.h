@@ -42,7 +42,7 @@ inline int orientation(const QSize &size)
 
 inline bool matches(const QSize &a,const QSize &b)
 {
-    return a.isValid() && b.isValid() && orientation(a)==orientation(b) &&
+    return !a.isEmpty() && !b.isEmpty() && orientation(a)==orientation(b) &&
         narrowPhone(a)==narrowPhone(b) && (!narrowPhone(a) || phoneRowFit(a)==phoneRowFit(b)) &&
         qAbs(a.width()-b.width())<=qMax(44,b.width()/12) &&
         qAbs(a.height()-b.height())<=qMax(56,b.height()/10);
@@ -91,7 +91,7 @@ inline QString closest(const QSettings &settings,const QSize &size)
 
 inline void remember(QSettings &settings,const QString &id,const QSize &size)
 {
-    if(id.isEmpty() || !size.isValid())return;
+    if(id.isEmpty() || size.isEmpty())return;
     auto ids=saved(settings);
     if(!ids.contains(id)) {
         ids.append(id);
