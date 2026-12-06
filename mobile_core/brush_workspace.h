@@ -403,27 +403,47 @@ public:
 
     bool activateTemporaryEraser()
     {
-        auto preset=findPreset(1);
+        const QPointer<KritaMobileBrushWorkspace> self(this);
+    const QPointer<KisCanvasResourceProvider> provider(resources());
+    if(!provider)return false;
+    auto preset=findPreset(1);
         if(!preset || !capabilities(preset).eraser)preset=firstPresetFor(1);
-        if(!preset || !capabilities(preset).eraser)return false;
+        if(!self || !provider || resources()!=provider || !preset || !preset->valid() || !preset->settings() || !capabilities(preset).eraser)return false;
         auto temporary=preset->clone().dynamicCast<KisPaintOpPreset>();
+        if(!temporary || !temporary->valid() || !temporary->settings())return false;
         temporary->settings()->setProperty(QStringLiteral("MobileStudio/temporaryVolumeBrush"),true);
-        m_engine.freehandBrush();if(!setNativePreset(temporary))return false;
-        setEraser(true);refresh();return true;
+        if(!self || !provider || resources()!=provider)return false;
+    const MobileEngineBridge engine=m_engine;
+    engine.freehandBrush();
+    if(!self || !provider || resources()!=provider || !setNativePreset(temporary))return false;
+    if(!self || !provider || resources()!=provider)return false;
+        setEraser(true);
+    if(!self || !provider || resources()!=provider)return false;
+    refresh();
+    return self && provider && resources()==provider && provider->currentPreset()==temporary && provider->eraserMode();
     }
     bool activateTemporaryBlur()
     {
         auto *source=model();
         for(int row=0;row<source->rowCount();++row) {
             auto preset=source->resourceForIndex(source->index(row,0)).dynamicCast<KisPaintOpPreset>();
-            if(!preset || !preset->valid() || !blurFilter(preset->settings()))continue;
+            if(!preset || !preset->valid() || !preset->settings() || !blurFilter(preset->settings()))continue;
+      const QPointer<KritaMobileBrushWorkspace> self(this);
+      const QPointer<KisCanvasResourceProvider> provider(resources());
+      if(!provider)return false;
             // A private clone prevents temporary size changes from altering
             // the saved filter brush or the remembered Blend slot.
+      if(!self || !provider || resources()!=provider)return false;
             auto temporary=preset->clone().dynamicCast<KisPaintOpPreset>();
+            if(!temporary || !temporary->valid() || !temporary->settings())return false;
             temporary->settings()->setProperty(QStringLiteral("MobileStudio/temporaryVolumeBrush"),true);
             m_engine.freehandBrush();
-            if(!setNativePreset(temporary))return false;
-            setEraser(false);refresh();return true;
+            if(!self || !provider || resources()!=provider || !setNativePreset(temporary))return false;
+      if(!self || !provider || resources()!=provider)return false;
+            setEraser(false);
+      if(!self || !provider || resources()!=provider)return false;
+      refresh();
+      return self && provider && resources()==provider && provider->currentPreset()==temporary && !provider->eraserMode();
         }
         return false;
     }
