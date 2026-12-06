@@ -230,9 +230,7 @@ public:
         QVector<QFrame*> frames=m_extra;frames.prepend(m_toolbar);
         const QString name=role==QStringLiteral("size")?QStringLiteral("_mobileInlineSize"):QStringLiteral("_mobileInlineOpacity");
         for(auto *frame:frames)if(auto *slider=frame->findChild<MobileInlineBrushSlider*>(name)) {
-            if(slider->adjusting())continue;
-            slider->setPresentation(label,unit,cubic);slider->setEnabled(enabled);
-            slider->setRange(low,high);slider->setValue(value);
+            slider->configureParameter(label,unit,low,high,value,cubic,enabled);
         }
     }
     QList<QPair<QString,QString>> visibleGestureButtons() const

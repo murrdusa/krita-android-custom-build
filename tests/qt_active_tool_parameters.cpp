@@ -21,5 +21,22 @@ int main(int argc,char **argv) {
     check(qAbs(changed-2.5)<.05,"strength slider retained brush-size response curve");
     slider.setPresentation("Size","px",true);slider.setRange(.01,1000);slider.setValue(25);
     QTest::mouseClick(&slider,Qt::LeftButton,{},QPoint(110,20));check(qAbs(changed-125)<1,"return to brush lost size response");
-    qInfo("PASS: native parameter ranges, commits, disabled/deleted controls, brush preservation and tool slider curves");
+    int updates=0;
+    slider.onValueChanged=[&](qreal,bool){++updates;};
+    slider.configureParameter("Strength","percent",0,1,.2,false,true);
+    QTest::mousePress(&slider,Qt::LeftButton,{},QPoint(80,20));
+    check(slider.adjusting(),"slider did not begin adjustment");
+    slider.configureParameter("Strength","percent",0,1,.4,false,true);
+    check(slider.adjusting(),"same parameter refresh interrupted adjustment");
+    slider.configureParameter("Rotation",QString(QChar(0x00b0)),-180,180,25,false,true);
+    check(!slider.adjusting() && slider.value()==25,"changed parameter retained stale gesture or value");
+    const int beforeRelease=updates;
+    QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
+    check(updates==beforeRelease && slider.value()==25,"stale release modified new parameter");
+    QTest::mousePress(&slider,Qt::LeftButton,{},QPoint(80,20));
+    slider.configureParameter("Rotation",QString(QChar(0x00b0)),-180,180,30,false,false);
+    check(!slider.adjusting() && !slider.isEnabled(),"disabled parameter retained active gesture");
+    QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
+    check(slider.value()==30,"disabled parameter changed after interruption");
+    qInfo("PASS: native parameter ranges, commits, disabled/deleted controls, brush preservation, slider curves and gesture interruption");
 }

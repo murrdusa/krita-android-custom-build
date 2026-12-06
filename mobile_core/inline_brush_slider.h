@@ -24,6 +24,19 @@ public:
     void setPresentation(const QString &label,const QString &unit,bool cubic) {
         m_label=label;m_unit=unit;m_cubic=cubic;setAccessibleName(label);setToolTip(label);update();
     }
+    void configureParameter(const QString &label,const QString &unit,qreal low,qreal high,qreal value,bool cubic,bool enabled) {
+        // A changed target must not receive movement or release events
+        // from a gesture that began with the previous parameter.
+        if(m_active) {
+            if(enabled && label==m_label && unit==m_unit && cubic==m_cubic &&
+               qFuzzyCompare(low+1,m_min+1) && qFuzzyCompare(qMax(low+0.001,high)+1,m_max+1))return;
+            m_active=false;
+        }
+        setPresentation(label,unit,cubic);
+        setEnabled(enabled);
+        setRange(low,high);
+        setValue(value);
+    }
     qreal value() const{return m_value;}
     bool adjusting() const{return m_active;}
     void setOrientation(Qt::Orientation orientation) {m_orientation=orientation;update();}
@@ -69,7 +82,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override {if(duplicate(event))return;if(m_active && event->button()==Qt::LeftButton){adjust(event->pos(),true);event->accept();}}
 private:
     bool duplicate(QMouseEvent *event) {if(m_native.isValid() && m_native.elapsed()<400 && event->source()!=Qt::MouseEventNotSynthesized){event->accept();return true;}return false;}
-    void begin(){m_initial=m_value;m_active=true;}
+    void begin(){if(!isEnabled())return;m_initial=m_value;m_active=true;}
     void cancel(){if(!m_active)return;m_value=m_initial;m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,true);}
     void adjust(const QPointF &point,bool final) {
         if(!m_active)return;
