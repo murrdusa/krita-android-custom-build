@@ -51,7 +51,8 @@
 #include <QTabletEvent>
 #include <QtMath>
 #include <QTouchEvent>
-#include <QTabWidget>
+#include <QButtonGroup>
+#include <QStackedWidget>
 #include <QTabBar>
 #include <resources/KoAbstractGradient.h>
 #include <resources/KoPattern.h>
@@ -677,15 +678,32 @@ public:
                 layout->addWidget(chooser,1);
                 selected=[chooser]() {return chooser->currentResource();};
             } else {
-                auto *tabs=new QTabWidget(panel);
+                auto *tabs=new QStackedWidget(panel);
+                auto *navigation=new QWidget(panel);
+                auto *navRow=new QHBoxLayout(navigation);
+                navRow->setContentsMargins(0,0,0,0);
+                auto *group=new QButtonGroup(navigation);
+                group->setExclusive(true);
+                for(int index=0;index<2;++index) {
+                    auto *tab=new QPushButton(index==0?tr("Patterns"):tr("From Canvas"),navigation);
+                    tab->setCheckable(true);
+                    tab->setMinimumHeight(40);
+                    group->addButton(tab,index);
+                    tab->setChecked(index==0);
+                    navRow->addWidget(tab,1);
+                    connect(tab,&QPushButton::clicked,tabs,[tabs,index]() {
+                        tabs->setCurrentIndex(index);
+                    });
+                }
+                layout->addWidget(navigation);
                 auto *chooser=new KisPatternChooser(tabs);
                 chooser->setPreviewOrientation(Qt::Vertical);
                 if(auto pattern=provider->currentPattern())
                     chooser->setCurrentPattern(pattern);
-                tabs->addTab(chooser,tr("Patterns"));
+                tabs->addWidget(chooser);
                 auto *custom=new KisCustomPattern(tabs,"mobileCanvasPattern",
                                                   tr("From Canvas"),manager);
-                tabs->addTab(custom,tr("From Canvas"));
+                tabs->addWidget(custom);
                 connect(custom,&KisCustomPattern::activatedResource,panel,applyResource);
                 connect(custom,&KisCustomPattern::patternAdded,
                         chooser,&KisPatternChooser::setCurrentPattern);

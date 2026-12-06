@@ -259,7 +259,7 @@ public:
             sections->setSpacing(3);
             sections->setSizeConstraint(QLayout::SetMinimumSize);
             const int columns=panel->width()<295?1:2;
-            const int textSpace=qMax(40,(panel->width()-16)/columns-67);
+            const int textSpace=qMax(24,(scroll->viewport()->width()-3*(columns-1))/columns-76);
             const auto addTiles=[&](const Group &group,bool pinned) {
                 auto *grid=new QGridLayout;
                 grid->setSpacing(3);
@@ -268,7 +268,7 @@ public:
                     const QString id=tile.favoriteId();
                     if(pinned!=favorites.contains(id))continue;
                     auto *cell=new QWidget(content);
-                    cell->setFixedHeight(40);
+                    cell->setMinimumHeight(40);
                     auto *row=new QHBoxLayout(cell);
                     row->setContentsMargins(0,0,0,0);
                     row->setSpacing(2);
@@ -285,10 +285,13 @@ public:
                     symbol->setAttribute(Qt::WA_TransparentForMouseEvents);
                     symbol->setFixedSize(22,24);
                     tileLayout->addWidget(symbol);
-                    auto *label=new QLabel(
-                        QFontMetrics(button->font()).elidedText(tile.label,Qt::ElideRight,textSpace),button);
+                    auto *label=new QLabel(tile.label,button);
+                    label->setWordWrap(true);
                     label->setAttribute(Qt::WA_TransparentForMouseEvents);
                     label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Expanding);
+                    const int textHeight=QFontMetrics(label->font()).boundingRect(
+                        QRect(0,0,textSpace,10000),Qt::TextWordWrap,tile.label).height();
+                    cell->setMinimumHeight(qMax(40,textHeight+8));
                     label->setAlignment(Qt::AlignLeft|Qt::AlignVCenter);
                     tileLayout->addWidget(label,1);
                     button->setCheckable(true);
