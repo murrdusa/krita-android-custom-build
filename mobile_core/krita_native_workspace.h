@@ -1702,7 +1702,7 @@ public:
             appendInputSettings(dialog,pages);
             auto *selectedPage=pages->widget(selected);
             pages->removeWidget(selectedPage);outer->removeWidget(pages);pages->hide();
-            outer->addWidget(selectedPage,1);
+            outer->addWidget(selectedPage,1);selectedPage->show();
             auto *done=new QPushButton(QObject::tr("Done"),&dialog);
             connect(done,&QPushButton::clicked,&dialog,&QDialog::accept);
             outer->addWidget(done);
