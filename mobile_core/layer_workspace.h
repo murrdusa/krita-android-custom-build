@@ -2705,7 +2705,20 @@ private:
         auto *buttons=new QDialogButtonBox(QDialogButtonBox::Cancel,&dialog);
         auto *group=buttons->addButton(i18n("Group"),QDialogButtonBox::AcceptRole);
         group->setMinimumHeight(44);
-        group->setEnabled(!candidates.isEmpty());
+        const auto updateGroupEnabled=[list,group]() {
+      bool checked=false;
+      for(int row=0;row<list->count();++row) {
+        if(list->item(row)->checkState()==Qt::Checked) {
+          checked=true;
+          break;
+        }
+      }
+      group->setEnabled(checked);
+    };
+    connect(list,&QListWidget::itemChanged,&dialog,[updateGroupEnabled](QListWidgetItem *) {
+      updateGroupEnabled();
+    });
+    updateGroupEnabled();
         connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
         connect(group,&QPushButton::clicked,&dialog,[&dialog,list]() {
             for(int row=0;row<list->count();++row) {
@@ -2724,7 +2737,9 @@ private:
         KisNodeList chosen;
         for(int row=0;row<candidates.size();++row) {
             const KisNodeSP node=candidates.at(row);
-            if(list->item(row)->checkState()==Qt::Checked &&
+            if(list->item(row)->checkState()!=Qt::Checked)continue;
+      if(!inImage(node,image) || node->parent()!=parent || !node->inherits("KisLayer") || !node->isEditable())return;
+      if(list->item(row)->checkState()==Qt::Checked &&
                inImage(node,image) && node->parent()==parent &&
                node->inherits("KisLayer") && node->isEditable())
                 chosen.append(node);
