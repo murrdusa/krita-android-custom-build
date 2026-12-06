@@ -2,6 +2,11 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 5 — focused Settings pages
+
+- Removed the decorative Touch & stylus / Display & controls / Shortcuts & presets headings and the second category dropdown. Each Settings entry now opens its named page directly; Back returns to the flat Settings list. Only the selected page participates in layout sizing.
+- Preserved every existing control and preference key, except the obsolete category-navigation preference is no longer read/written. Logical pages: Pen and finger pressure (including calibration and last pen use), Canvas gestures (bindings, mirroring and tap/pinch timing), Reference images (drag/resize/flip), Hardware buttons (volume and Android Back), Panels and sliders (visibility/persistence), Color controls (wheel/sphere/history), Fading (all targets, opacity, delay), Toolbar gestures (parameter assignments and color sampling). Keyboard shortcuts/presets remain direct entries. Legacy input shortcut opens pressure, legacy workspace shortcut opens panels.
+- Source audit confirms no functional setting-key loss. PC Android build pending; phone disconnected during this change.
 ## December 5 — compact navigation and brush browsing
 
 - Documents exposes Save As, Export and Saved Versions; canvas switching/previous/next and redundant New/Open/Close/Exit entries removed. Launcher uses Home icon; tap opens Main/Tools, hold enters the same native one-canvas close transaction. One-second discard unchanged.

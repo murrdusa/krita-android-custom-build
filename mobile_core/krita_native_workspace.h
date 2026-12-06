@@ -870,6 +870,21 @@ public:
         return {root,anchor,[root,anchor,menu]() {if(root && menu)mobileShowMenu(root,anchor,menu);},{}};
     }
 
+    enum class SettingsSection { Panels, Color, Fading, ToolbarGestures, Pressure, HardwareButtons, CanvasGestures, ReferenceImages };
+    static QString settingsSectionTitle(SettingsSection section) {
+        switch(section) {
+        case SettingsSection::Panels:return tr("Panels and sliders");
+        case SettingsSection::Color:return tr("Color controls");
+        case SettingsSection::Fading:return tr("Fading");
+        case SettingsSection::ToolbarGestures:return tr("Toolbar gestures");
+        case SettingsSection::Pressure:return tr("Pen and finger pressure");
+        case SettingsSection::HardwareButtons:return tr("Hardware buttons");
+        case SettingsSection::CanvasGestures:return tr("Canvas gestures");
+        case SettingsSection::ReferenceImages:return tr("Reference images");
+        }
+        return tr("Settings");
+    }
+
     void appendInputSettings(QDialog &dialog,QStackedWidget *pages)
     {
         const QPointer<MobileLightweightCanvasHost> host=m_host;
@@ -948,107 +963,6 @@ public:
             MobileMenuPage::exec(calibration,MobileMenuPage::nested(),QSize(320,560));
         });
 
-        auto *gestures=new QPushButton(QObject::tr("Touch gestures…"),body);
-        form->insertRow(0,gestures);
-        connect(gestures,&QPushButton::clicked,&dialog,[this,&dialog]() {
-            openTouchGestures(&dialog);
-        });
-
-        // Reference-image gestures reuse Krita's native image shape
-        // hit testing even while Paint/Erase/Blend is active.
-        // Expose the same persisted preferences used by the
-        // independent-canvas input patch.
-        auto *referenceDrag=new MobileMenuCheckBox(QObject::tr(
-            "Drag reference images with one finger in any tool"),body);
-        referenceDrag->setChecked(settings.value(
-            QStringLiteral("TabletUi/referenceFingerDrag"),true).toBool());
-        form->addRow(referenceDrag);
-        QObject::connect(referenceDrag,&QCheckBox::toggled,&dialog,
-            [](bool enabled) {
-                QSettings().setValue(
-                    QStringLiteral("TabletUi/referenceFingerDrag"),enabled);
-            });
-        auto *referenceResize=new MobileMenuCheckBox(QObject::tr(
-            "Two-finger resize and rotate reference images"),body);
-        referenceResize->setChecked(settings.value(
-            QStringLiteral("TabletUi/referenceTwoFinger"),true).toBool());
-        form->addRow(referenceResize);
-        QObject::connect(referenceResize,&QCheckBox::toggled,&dialog,
-            [](bool enabled) {
-                QSettings().setValue(
-                    QStringLiteral("TabletUi/referenceTwoFinger"),enabled);
-            });
-        auto *referenceFlip=new MobileMenuCheckBox(QObject::tr(
-            "Double-tap reference image to flip horizontally"),body);
-        referenceFlip->setChecked(settings.value(
-            QStringLiteral("TabletUi/referenceDoubleTapEnabled"),
-            true).toBool());
-        form->addRow(referenceFlip);
-        QObject::connect(referenceFlip,&QCheckBox::toggled,&dialog,
-            [](bool enabled) {
-                QSettings().setValue(
-                    QStringLiteral("TabletUi/referenceDoubleTapEnabled"),
-                    enabled);
-            });
-        auto *referenceFlipInterval=new QSpinBox(body);
-        referenceFlipInterval->setRange(120,650);
-        referenceFlipInterval->setSuffix(QObject::tr(" ms"));
-        referenceFlipInterval->setValue(qBound(120,settings.value(
-            QStringLiteral("TabletUi/referenceDoubleTapMs"),350).toInt(),650));
-        referenceFlipInterval->setEnabled(referenceFlip->isChecked());
-        form->addRow(QObject::tr("Reference image double-tap interval"),
-                     referenceFlipInterval);
-        QObject::connect(referenceFlip,&QCheckBox::toggled,
-                         referenceFlipInterval,&QWidget::setEnabled);
-        QObject::connect(referenceFlipInterval,
-            QOverload<int>::of(&QSpinBox::valueChanged),
-            &dialog,[](int value) {
-                QSettings().setValue(
-                    QStringLiteral("TabletUi/referenceDoubleTapMs"),value);
-            });
-        auto *referenceFlipInfo=new QLabel(QObject::tr(
-            "Reference-image double-tap is enabled by default. "
-            "It flips only the reference, even while painting. "
-            "Small finger movement does not move a reference."),body);
-        referenceFlipInfo->setWordWrap(true);
-        form->addRow(referenceFlipInfo);
-
-        auto *mirrorAtPen=new MobileMenuCheckBox(QObject::tr("Keep drawing point in place when mirroring"),body);
-        mirrorAtPen->setChecked(settings.value(
-            QStringLiteral("MobileStudio/mirrorAtPen"),true).toBool());
-        form->addRow(mirrorAtPen);
-        QObject::connect(mirrorAtPen,&QCheckBox::toggled,&dialog,[](bool enabled) {
-            QSettings().setValue(QStringLiteral("MobileStudio/mirrorAtPen"),enabled);
-        });
-        auto *doubleTap=new QSpinBox(body);
-        doubleTap->setRange(120,600);
-        doubleTap->setSuffix(QObject::tr(" ms"));
-        doubleTap->setValue(qBound(120,settings.value(
-            QStringLiteral("TabletUi/doubleTapMs"),350).toInt(),600));
-        form->addRow(QObject::tr("One-finger double tap interval"),doubleTap);
-        QObject::connect(doubleTap,QOverload<int>::of(&QSpinBox::valueChanged),
-            &dialog,[](int value) {
-                QSettings().setValue(QStringLiteral("TabletUi/doubleTapMs"),value);
-            });
-        auto *pinch=new MobileMenuCheckBox(QObject::tr(
-            "Quick two-finger pinch: reset canvas view"),body);
-        pinch->setChecked(settings.value(
-            QStringLiteral("TabletUi/quickPinch"),true).toBool());
-        form->addRow(pinch);
-        QObject::connect(pinch,&QCheckBox::toggled,&dialog,[](bool checked) {
-            QSettings().setValue(QStringLiteral("TabletUi/quickPinch"),checked);
-        });
-        auto *pinchMs=new QSpinBox(body);
-        pinchMs->setRange(120,500);
-        pinchMs->setSuffix(QObject::tr(" ms"));
-        pinchMs->setValue(qBound(120,settings.value(
-            QStringLiteral("TabletUi/pinchMs"),250).toInt(),500));
-        form->addRow(QObject::tr("Quick pinch interval"),pinchMs);
-        QObject::connect(pinchMs,QOverload<int>::of(&QSpinBox::valueChanged),
-            &dialog,[](int value) {
-                QSettings().setValue(QStringLiteral("TabletUi/pinchMs"),value);
-            });
-
         auto *buttonScroll=new QScrollArea(pages);buttonScroll->setWidgetResizable(true);
         buttonScroll->setFrameShape(QFrame::NoFrame);MobileTouchScroll::configure(buttonScroll);
         body=new QWidget(buttonScroll);body->setObjectName(QStringLiteral("mobileButtonSettingsBody"));
@@ -1114,10 +1028,122 @@ public:
             &dialog,[](int value) {
                 QSettings().setValue(QStringLiteral("TabletUi/volumeLongMs"),value);
             });
+        const auto inputPage=[pages](const QString &name) {
+            auto *scroll=new QScrollArea(pages);scroll->setWidgetResizable(true);
+            scroll->setFrameShape(QFrame::NoFrame);MobileTouchScroll::configure(scroll);
+            auto *body=new QWidget(scroll);body->setObjectName(name);
+            auto *form=new QFormLayout(body);form->setRowWrapPolicy(QFormLayout::WrapAllRows);form->setVerticalSpacing(8);
+            scroll->setWidget(body);pages->addWidget(scroll);return body;
+        };
+        body=inputPage(QStringLiteral("mobileCanvasGestureSettingsBody"));
+        form=qobject_cast<QFormLayout*>(body->layout());
+        auto *gestures=new QPushButton(QObject::tr("Touch gestures…"),body);
+        form->insertRow(0,gestures);
+        connect(gestures,&QPushButton::clicked,&dialog,[this,&dialog]() {
+            openTouchGestures(&dialog);
+        });
+
+        auto *mirrorAtPen=new MobileMenuCheckBox(QObject::tr("Keep drawing point in place when mirroring"),body);
+        mirrorAtPen->setChecked(settings.value(
+            QStringLiteral("MobileStudio/mirrorAtPen"),true).toBool());
+        form->addRow(mirrorAtPen);
+        QObject::connect(mirrorAtPen,&QCheckBox::toggled,&dialog,[](bool enabled) {
+            QSettings().setValue(QStringLiteral("MobileStudio/mirrorAtPen"),enabled);
+        });
+        auto *doubleTap=new QSpinBox(body);
+        doubleTap->setRange(120,600);
+        doubleTap->setSuffix(QObject::tr(" ms"));
+        doubleTap->setValue(qBound(120,settings.value(
+            QStringLiteral("TabletUi/doubleTapMs"),350).toInt(),600));
+        form->addRow(QObject::tr("One-finger double tap interval"),doubleTap);
+        QObject::connect(doubleTap,QOverload<int>::of(&QSpinBox::valueChanged),
+            &dialog,[](int value) {
+                QSettings().setValue(QStringLiteral("TabletUi/doubleTapMs"),value);
+            });
+        auto *pinch=new MobileMenuCheckBox(QObject::tr(
+            "Quick two-finger pinch: reset canvas view"),body);
+        pinch->setChecked(settings.value(
+            QStringLiteral("TabletUi/quickPinch"),true).toBool());
+        form->addRow(pinch);
+        QObject::connect(pinch,&QCheckBox::toggled,&dialog,[](bool checked) {
+            QSettings().setValue(QStringLiteral("TabletUi/quickPinch"),checked);
+        });
+        auto *pinchMs=new QSpinBox(body);
+        pinchMs->setRange(120,500);
+        pinchMs->setSuffix(QObject::tr(" ms"));
+        pinchMs->setValue(qBound(120,settings.value(
+            QStringLiteral("TabletUi/pinchMs"),250).toInt(),500));
+        form->addRow(QObject::tr("Quick pinch interval"),pinchMs);
+        QObject::connect(pinchMs,QOverload<int>::of(&QSpinBox::valueChanged),
+            &dialog,[](int value) {
+                QSettings().setValue(QStringLiteral("TabletUi/pinchMs"),value);
+            });
+
+        body=inputPage(QStringLiteral("mobileReferenceSettingsBody"));
+        form=qobject_cast<QFormLayout*>(body->layout());
+        // Reference-image gestures reuse Krita's native image shape
+        // hit testing even while Paint/Erase/Blend is active.
+        // Expose the same persisted preferences used by the
+        // independent-canvas input patch.
+        auto *referenceDrag=new MobileMenuCheckBox(QObject::tr(
+            "Drag reference images with one finger in any tool"),body);
+        referenceDrag->setChecked(settings.value(
+            QStringLiteral("TabletUi/referenceFingerDrag"),true).toBool());
+        form->addRow(referenceDrag);
+        QObject::connect(referenceDrag,&QCheckBox::toggled,&dialog,
+            [](bool enabled) {
+                QSettings().setValue(
+                    QStringLiteral("TabletUi/referenceFingerDrag"),enabled);
+            });
+        auto *referenceResize=new MobileMenuCheckBox(QObject::tr(
+            "Two-finger resize and rotate reference images"),body);
+        referenceResize->setChecked(settings.value(
+            QStringLiteral("TabletUi/referenceTwoFinger"),true).toBool());
+        form->addRow(referenceResize);
+        QObject::connect(referenceResize,&QCheckBox::toggled,&dialog,
+            [](bool enabled) {
+                QSettings().setValue(
+                    QStringLiteral("TabletUi/referenceTwoFinger"),enabled);
+            });
+        auto *referenceFlip=new MobileMenuCheckBox(QObject::tr(
+            "Double-tap reference image to flip horizontally"),body);
+        referenceFlip->setChecked(settings.value(
+            QStringLiteral("TabletUi/referenceDoubleTapEnabled"),
+            true).toBool());
+        form->addRow(referenceFlip);
+        QObject::connect(referenceFlip,&QCheckBox::toggled,&dialog,
+            [](bool enabled) {
+                QSettings().setValue(
+                    QStringLiteral("TabletUi/referenceDoubleTapEnabled"),
+                    enabled);
+            });
+        auto *referenceFlipInterval=new QSpinBox(body);
+        referenceFlipInterval->setRange(120,650);
+        referenceFlipInterval->setSuffix(QObject::tr(" ms"));
+        referenceFlipInterval->setValue(qBound(120,settings.value(
+            QStringLiteral("TabletUi/referenceDoubleTapMs"),350).toInt(),650));
+        referenceFlipInterval->setEnabled(referenceFlip->isChecked());
+        form->addRow(QObject::tr("Reference image double-tap interval"),
+                     referenceFlipInterval);
+        QObject::connect(referenceFlip,&QCheckBox::toggled,
+                         referenceFlipInterval,&QWidget::setEnabled);
+        QObject::connect(referenceFlipInterval,
+            QOverload<int>::of(&QSpinBox::valueChanged),
+            &dialog,[](int value) {
+                QSettings().setValue(
+                    QStringLiteral("TabletUi/referenceDoubleTapMs"),value);
+            });
+        auto *referenceFlipInfo=new QLabel(QObject::tr(
+            "Reference-image double-tap is enabled by default. "
+            "It flips only the reference, even while painting. "
+            "Small finger movement does not move a reference."),body);
+        referenceFlipInfo->setWordWrap(true);
+        form->addRow(referenceFlipInfo);
+
     }
 
     // Compatibility for saved command/shortcut IDs.
-    void openInputSettings() {openSettings(2);}
+    void openInputSettings() {openSettings(int(SettingsSection::Pressure));}
 
     // The Android Java volume handler invokes this only on the Qt GUI
     // thread. Actions reuse the standalone app's document-safe history.
@@ -1534,25 +1560,17 @@ public:
                              &dialog,&QDialog::reject);
             QObject::connect(this,&QObject::destroyed,
                              &dialog,&QDialog::reject);
-            dialog.setWindowTitle(QObject::tr("Settings"));
+            const int selected=qBound(0,initialCategory,7);
+            const QString title=settingsSectionTitle(static_cast<SettingsSection>(selected));
+            dialog.setWindowTitle(title);
             MobileTouchScroll::styleMenuDialog(dialog,QSize(500,600));
             auto *outer=new QVBoxLayout(&dialog);
-            outer->setContentsMargins(12,10,12,10);
-            auto *heading=new QLabel(tr("Settings"),&dialog);
+            outer->setContentsMargins(8,6,8,6);
+            auto *heading=new QLabel(title,&dialog);
             heading->setStyleSheet(QStringLiteral("font-size:17px;font-weight:600;"));
             outer->addWidget(heading);
-            auto *category=new MobileTouchComboBox(&dialog);
-            category->setObjectName(QStringLiteral("mobileSettingsCategory"));
-            category->setAnchoredPopup(true);
-            category->setAccessibleName(tr("Settings category"));
-            for(const auto &title:{tr("Panels"),tr("Toolbar gestures"),tr("Touch & pen"),tr("Buttons")})category->addItem(title);
-            outer->addWidget(category);
             auto *pages=new QStackedWidget(&dialog);
             outer->addWidget(pages,1);
-            connect(category,QOverload<int>::of(&QComboBox::currentIndexChanged),pages,&QStackedWidget::setCurrentIndex);
-            connect(category,QOverload<int>::of(&QComboBox::currentIndexChanged),&dialog,[](int index){
-                QSettings().setValue(QStringLiteral("MobileStudio/settingsCategory"),index);
-            });
             const auto page=[pages]() {
                 auto *scroll=new QScrollArea(pages);
                 scroll->setWidgetResizable(true);
@@ -1589,11 +1607,17 @@ public:
             layout->addWidget(persistentPanels);
             layout->addWidget(new QLabel(QObject::tr("Floating brush sliders"),body));
             layout->addWidget(floatingSliders);
+            layout->addStretch(1);
+            body=page();layout=qobject_cast<QVBoxLayout*>(body->layout());
+            body->setObjectName(QStringLiteral("mobileColorSettingsBody"));
             for(const auto &action:m_colorDisplayActions)if(action){
                 auto *option=new MobileMenuCheckBox(action->text(),body);option->setChecked(action->isChecked());layout->addWidget(option);
                 connect(option,&QCheckBox::clicked,action,[action](){if(action)action->trigger();});
                 connect(action,&QAction::changed,option,[option,action](){if(action){QSignalBlocker block(option);option->setChecked(action->isChecked());}});
             }
+            layout->addStretch(1);
+            body=page();layout=qobject_cast<QVBoxLayout*>(body->layout());
+            body->setObjectName(QStringLiteral("mobileFadingSettingsBody"));
             auto *fade=new MobileMenuCheckBox(QObject::tr("Fade idle panels"),body);
             fade->setChecked(m_fadePanels);
             layout->addWidget(fade);
@@ -1676,9 +1700,9 @@ public:
             layout->addWidget(sampleColor);
             layout->addStretch(1);
             appendInputSettings(dialog,pages);
-            const int selected=initialCategory>=0?initialCategory:QSettings().value(QStringLiteral("MobileStudio/settingsCategory"),0).toInt();
-            category->setCurrentIndex(qBound(0,selected,pages->count()-1));
-            pages->setCurrentIndex(category->currentIndex());
+            auto *selectedPage=pages->widget(selected);
+            pages->removeWidget(selectedPage);outer->removeWidget(pages);pages->hide();
+            outer->addWidget(selectedPage,1);
             auto *done=new QPushButton(QObject::tr("Done"),&dialog);
             connect(done,&QPushButton::clicked,&dialog,&QDialog::accept);
             outer->addWidget(done);

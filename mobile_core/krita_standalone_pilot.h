@@ -448,20 +448,20 @@ public:
         });
         auto *settingsMenu=new QMenu(QObject::tr("Settings"),preferences);
         settingsAction->setMenu(settingsMenu);
-        const auto section=[settingsMenu](const QString &title) {
-            auto *heading=settingsMenu->addAction(title);heading->setProperty("mobileSectionHeading",true);
+        using Section=MobileKritaNativeWorkspace::SettingsSection;
+        const auto setting=[settingsMenu,workspace](Section page,const QString &glyph) {
+            auto *action=settingsMenu->addAction(MobileSearchControl::icon(glyph),MobileKritaNativeWorkspace::settingsSectionTitle(page));
+            action->setProperty("mobileSettingsPage",true);
+            QObject::connect(action,&QAction::triggered,workspace,[workspace,page]() {workspace->openSettings(int(page));});
         };
-        const auto setting=[settingsMenu,workspace](const QString &title,int page,const QIcon &icon) {
-            auto *action=settingsMenu->addAction(icon,title);action->setProperty("mobileSettingsPage",true);
-            QObject::connect(action,&QAction::triggered,workspace,[workspace,page]() {workspace->openSettings(page);});
-        };
-        section(QObject::tr("Touch & stylus"));
-        setting(QObject::tr("Touch gestures / pen pressure"),2,MobileSearchControl::icon("pen"));
-        setting(QObject::tr("Hardware buttons"),3,MobileSearchControl::icon("buttons"));
-        section(QObject::tr("Display & controls"));
-        setting(QObject::tr("Panels, color / fading"),0,MobileSearchControl::icon("color"));
-        setting(QObject::tr("Toolbar gestures"),1,MobileSearchControl::icon("sliders"));
-        section(QObject::tr("Shortcuts & presets"));
+        setting(Section::Pressure,QStringLiteral("pen"));
+        setting(Section::CanvasGestures,QStringLiteral("pen"));
+        setting(Section::ReferenceImages,QStringLiteral("grid"));
+        setting(Section::HardwareButtons,QStringLiteral("buttons"));
+        setting(Section::Panels,QStringLiteral("sliders"));
+        setting(Section::Color,QStringLiteral("color"));
+        setting(Section::Fading,QStringLiteral("color"));
+        setting(Section::ToolbarGestures,QStringLiteral("sliders"));
         keyboardAction->setIcon(MobileSearchControl::icon("keyboard"));
         presetsAction->setIcon(MobileSearchControl::icon("grid"));
         settingsMenu->addAction(keyboardAction);
