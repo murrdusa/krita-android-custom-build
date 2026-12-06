@@ -484,7 +484,7 @@ def main(root:Path):
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/layout_snap.h").write_text(
         (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
-    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h","tool_parameter.h","menu_content.h","flick_motion.h","search_control.h","file_format_picker.h"):
+    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h","tool_parameter.h","menu_content.h","flick_motion.h","search_control.h","file_format_picker.h","export_options_menu.h"):
         (root/"libs/ui"/header).write_text((own/"mobile_core"/header).read_text(encoding="utf-8"),encoding="utf-8")
     file_dialog=root/"libs/widgetutils/KoFileDialog.cpp"
     file_source=file_dialog.read_text(encoding="utf-8")
@@ -495,6 +495,31 @@ def main(root:Path):
     file_source=one(file_source,"const QString selectedFilter = mimeSelector.textValue();",
         "const QString selectedFilter = d->filterList.size() == 1 ? d->filterList.first() : mimeSelector.textValue();","retain native single-format suffix")
     file_dialog.write_text(file_source,encoding="utf-8")
+    export_file=root/"libs/ui/KisImportExportManager.cpp"
+    export_source=export_file.read_text(encoding="utf-8")
+    export_source=one(export_source,'#include "KisImportExportManager.h"',
+        '#include "KisImportExportManager.h"\n#ifdef Q_OS_ANDROID\n#include "export_options_menu.h"\n#endif',"mobile export options include")
+    export_source=one(export_source,"""        KoDialog dlg(qApp->activeWindow());
+        dlg.setMainWidget(page);
+        page->setParent(&dlg);
+        dlg.setButtons(KoDialog::Ok | KoDialog::Cancel);
+        dlg.setWindowTitle(mimeUserDescription);""","""#ifdef Q_OS_ANDROID
+        QDialog dlg;
+        page->setParent(&dlg);
+#else
+        KoDialog dlg(qApp->activeWindow());
+        dlg.setMainWidget(page);
+        page->setParent(&dlg);
+        dlg.setButtons(KoDialog::Ok | KoDialog::Cancel);
+        dlg.setWindowTitle(mimeUserDescription);
+#endif""","mobile export options ownership")
+    export_source=one(export_source,'            if (!dlg.exec()) {',"""#ifdef Q_OS_ANDROID
+            const bool optionsAccepted=MobileExportOptions::exec(dlg,page,mimeUserDescription)==QDialog::Accepted;
+#else
+            const bool optionsAccepted=dlg.exec();
+#endif
+            if (!optionsAccepted) {""","anchored native export configuration")
+    export_file.write_text(export_source,encoding="utf-8")
     paint_file=root/"libs/ui/tool/kis_tool_paint.cc"
     paint=one(paint_file.read_text(encoding="utf-8"),'#include "kis_tool_paint.h"',
         '#include "kis_tool_paint.h"\n#ifdef Q_OS_ANDROID\n#include "brush_feedback.h"\n#endif',"mobile eraser feedback include")

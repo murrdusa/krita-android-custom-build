@@ -45,6 +45,7 @@ inputs=(
     "$repo/mobile_core/lighting_sphere.h"
     "$repo/mobile_core/menu_content.h"
     "$repo/mobile_core/file_format_picker.h"
+    "$repo/mobile_core/export_options_menu.h"
     "$repo/mobile_core/document_close_prompt.h"
     "$repo/mobile_core/search_control.h"
     "$repo/mobile_core/layout_snap.h"

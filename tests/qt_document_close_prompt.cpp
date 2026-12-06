@@ -3,6 +3,8 @@
 #include <QTest>
 #include "mobile_core/document_close_prompt.h"
 #include "mobile_core/file_format_picker.h"
+#include "mobile_core/export_options_menu.h"
+#include <QSpinBox>
 static void check(bool ok,const char *why){if(!ok)qFatal("%s",why);}
 static MobileTransientPanel *page(QWidget &host){for(auto *frame:host.findChildren<QFrame*>())if(auto *panel=dynamic_cast<MobileTransientPanel*>(frame))if(panel->isVisible())return panel;return nullptr;}
 static QPushButton *button(QWidget *panel,const QString &text){for(auto *b:panel->findChildren<QPushButton*>())if(b->text()==text)return b;qFatal("close button missing");return nullptr;}
@@ -27,5 +29,11 @@ int main(int argc,char **argv){
  check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as").isEmpty(),"Back must not start native file save");
  QTest::qWait(20);QTimer::singleShot(30,&host,[&](){page(host)->close();});
  check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as").isEmpty(),"outside must cancel format picker");
+ QTest::qWait(20);QDialog options;auto *nativePage=new QWidget(&options);auto *nativeLayout=new QVBoxLayout(nativePage);auto *compression=new QSpinBox(nativePage);compression->setValue(3);nativeLayout->addWidget(compression);
+ QTimer::singleShot(30,&host,[&](){auto *panel=page(host);check(panel && panel->y()<100,"native export options are centered");button(panel,"Save")->click();});
+ check(MobileExportOptions::exec(options,nativePage,"PNG image")==QDialog::Accepted && compression->value()==3,"native export controls destroyed before configuration was read");
+ QTest::qWait(20);QDialog cancelOptions;auto *cancelPage=new QWidget(&cancelOptions);new QVBoxLayout(cancelPage);
+ QTimer::singleShot(30,&host,[&](){button(page(host),QString::fromUtf8("‹ Back"))->click();});
+ check(MobileExportOptions::exec(cancelOptions,cancelPage,"PNG image")==QDialog::Rejected,"Back must not confirm native export options");
  qInfo("PASS: anchored close confirmation, Save, one-second discard, partial-hold cancellation, Back/outside and owner destruction");
 }
