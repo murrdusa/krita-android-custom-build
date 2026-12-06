@@ -29,6 +29,9 @@ int main(int argc,char **argv){
  check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as").isEmpty(),"Back must not start native file save");
  QTest::qWait(20);QTimer::singleShot(30,&host,[&](){page(host)->close();});
  check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as").isEmpty(),"outside must cancel format picker");
+ QWidget gridPage;auto *grid=new QGridLayout(&gridPage);auto *label=new QLabel("Compression",&gridPage);auto *field=new QSpinBox(&gridPage);grid->addWidget(label,0,0);grid->addWidget(field,0,1);
+ auto *nativeCheck=new MobileMenuCheckBox("Long native option that must wrap without losing its native checkbox identity",&gridPage);nativeCheck->setChecked(true);grid->addWidget(nativeCheck,1,1);
+ MobileExportOptions::fitNativeRows(&gridPage);int row,col,rs,cs;grid->getItemPosition(grid->indexOf(nativeCheck),&row,&col,&rs,&cs);check(col==0 && cs==2 && nativeCheck->isChecked(),"native option lost state or retained an empty label column");
  QTest::qWait(20);QDialog options;auto *nativePage=new QWidget(&options);auto *nativeLayout=new QVBoxLayout(nativePage);auto *compression=new QSpinBox(nativePage);compression->setValue(3);nativeLayout->addWidget(compression);
  QTimer::singleShot(30,&host,[&](){auto *panel=page(host);check(panel && panel->y()<100,"native export options are centered");button(panel,"Save")->click();});
  check(MobileExportOptions::exec(options,nativePage,"PNG image")==QDialog::Accepted && compression->value()==3,"native export controls destroyed before configuration was read");

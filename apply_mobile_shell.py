@@ -495,6 +495,18 @@ def main(root:Path):
     file_source=one(file_source,"const QString selectedFilter = mimeSelector.textValue();",
         "const QString selectedFilter = d->filterList.size() == 1 ? d->filterList.first() : mimeSelector.textValue();","retain native single-format suffix")
     file_dialog.write_text(file_source,encoding="utf-8")
+    # Promote native format checkboxes to the shared wrapping subclass.
+    # Native UI pointers remain QCheckBox-compatible, retaining all plugin signals.
+    for ui_file in (root/"plugins/impex").rglob("*.ui"):
+        ui_source=ui_file.read_text(encoding="utf-8")
+        if 'class="QCheckBox"' not in ui_source:continue
+        ui_source=ui_source.replace('class="QCheckBox"','class="MobileMenuCheckBox"')
+        promoted='<customwidget><class>MobileMenuCheckBox</class><extends>QCheckBox</extends><header>menu_content.h</header></customwidget>'
+        if '</customwidgets>' in ui_source:
+            ui_source=ui_source.replace('</customwidgets>',promoted+'</customwidgets>',1)
+        else:
+            ui_source=ui_source.replace('</ui>','<customwidgets>'+promoted+'</customwidgets></ui>',1)
+        ui_file.write_text(ui_source,encoding="utf-8")
     export_file=root/"libs/ui/KisImportExportManager.cpp"
     export_source=export_file.read_text(encoding="utf-8")
     export_source=one(export_source,'#include "KisImportExportManager.h"',
