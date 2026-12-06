@@ -22,7 +22,7 @@ if ! command -v c++ >/dev/null || ! command -v pkg-config >/dev/null ||
 fi
 
 # Cache only verified passes. Source/header changes force another run,
-# while docs-only watcher ticks do not recompile eleven desktop tests.
+# while docs-only watcher ticks do not recompile unchanged desktop tests.
 inputs=(
     "$repo/tests/run_mobile_lifecycle_smoke.sh"
     "$repo/tests/qt_toolbar_startup.cpp"
@@ -36,6 +36,7 @@ inputs=(
     "$repo/tests/qt_document_close_prompt.cpp"
     "$repo/tests/qt_phone_portrait.cpp"
     "$repo/tests/qt_mobile_toolbar_drag.cpp"
+    "$repo/tests/qt_active_tool_parameters.cpp"
     "$repo/tests/qt_scroll_input_focus.cpp"
     "$repo/tests/qt_project_preview_cache.cpp"
     "$repo/tests/qt_saved_version_archive.cpp"
@@ -78,14 +79,14 @@ fi
 
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive; do
+for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive; do
     echo "Native Qt lifecycle tests: compiling $name"
     extra_flags=()
     if [[ "$name" == qt_toolbar_startup ]]; then
         extra_flags=(-fsanitize=address -fsanitize-address-use-after-scope -fno-omit-frame-pointer)
     fi
     modules=(Qt5Widgets)
-    if [[ "$name" == qt_canvas_menu_dismiss || "$name" == qt_scroll_input_focus || "$name" == qt_menu_pages || "$name" == qt_document_close_prompt || "$name" == qt_phone_portrait || "$name" == qt_mobile_toolbar_drag ]]; then modules+=(Qt5Test); fi
+    if [[ "$name" == qt_canvas_menu_dismiss || "$name" == qt_scroll_input_focus || "$name" == qt_menu_pages || "$name" == qt_document_close_prompt || "$name" == qt_phone_portrait || "$name" == qt_mobile_toolbar_drag || "$name" == qt_active_tool_parameters ]]; then modules+=(Qt5Test); fi
     c++ -std=c++17 -fPIC -O1 -g "${extra_flags[@]}" -DKRITA_MOBILE_QT_TEST -I"$repo" \
         "$repo/tests/$name.cpp" -o "$out/$name" \
         $(pkg-config --cflags --libs "${modules[@]}")
@@ -95,4 +96,4 @@ done
 python3 "$repo/tests/run_color_picker_regression.py"
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (14 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS (15 executables; exact source fingerprint $fingerprint)"
