@@ -35,5 +35,14 @@ int main(int argc,char **argv) {
  touch(QEvent::TouchBegin);QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);touch(QEvent::TouchEnd);
  QMouseEvent synthetic(QEvent::MouseButtonPress,local,local,global,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier,Qt::MouseEventSynthesizedBySystem);QApplication::sendEvent(&canvas,&synthetic);
  check(canvas.presses==1,"touch dismissal leaked a synthesized brush press");
+ panel=open();QTest::mousePress(&canvas,Qt::LeftButton,{},QPoint(400,400));
+ check(!panel || !panel->isVisible(),"interrupted dismissal did not close menu");
+ QCoreApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+ // Deliberately omit the dismissal release and deliver a new press.
+ QMouseEvent nextPress(QEvent::MouseButtonPress,local,global,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+ QApplication::sendEvent(&canvas,&nextPress);
+ QMouseEvent nextRelease(QEvent::MouseButtonRelease,local,global,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+ QApplication::sendEvent(&canvas,&nextRelease);
+ check(canvas.presses==2 && canvas.releases==2,"lost dismissal release blocked the next stroke");
  qInfo("PASS: canvas dismissal consumes full mouse/touch/native transactions, survives panel deletion, permits tools and next strokes");
 }

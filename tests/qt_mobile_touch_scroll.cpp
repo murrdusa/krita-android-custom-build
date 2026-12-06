@@ -174,7 +174,34 @@ int main(int argc,char **argv)
     mouseSwipe(sheet.viewport(),gap,Qt::MouseEventSynthesizedBySystem);
     verify(actions==1 && sheet.verticalScrollBar()->value()>0,
            "pen-generated drag on a menu gap did not scroll");
+    sheet.verticalScrollBar()->setValue(0);
+    pointer(action,QEvent::MouseButtonPress,start);
+    QEvent deactivate(QEvent::ApplicationDeactivate);
+    QApplication::sendEvent(&app,&deactivate);
+    pointer(action,QEvent::MouseButtonRelease,start);
+    verify(actions==1,"interrupted menu press activated on release");
+    mouseTap(action,start,Qt::MouseEventNotSynthesized);
+    verify(actions==2,"tap after interrupted menu press was lost");
     sheet.hide();
+
+    QScrollArea horizontal;
+    horizontal.resize(240,180);
+    auto *wide=new QWidget;
+    wide->resize(800,100);
+    horizontal.setWidget(wide);
+    MobileTouchScroll::configure(&horizontal);
+    MobileTouchScroll::restrictAxis(&horizontal,Qt::Horizontal);
+    horizontal.setProperty("_mobileScrollGaps",true);
+    horizontal.show();
+    QTest::qWait(30);
+    verify(horizontal.horizontalScrollBar()->maximum()>0,"horizontal fixture must overflow");
+    const QPoint penStart(180,50);
+    pen(horizontal.viewport(),QEvent::TabletPress,penStart);
+    pen(horizontal.viewport(),QEvent::TabletMove,penStart-QPoint(100,0));
+    pen(horizontal.viewport(),QEvent::TabletRelease,penStart-QPoint(100,0));
+    verify(horizontal.horizontalScrollBar()->value()>0 && horizontal.verticalScrollBar()->value()==0,
+           "horizontal pen gap drag used the wrong axis");
+    horizontal.hide();
 
     QStringList names;
     for(int i=0;i<40;++i)names.append(QString::number(i));

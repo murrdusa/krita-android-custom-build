@@ -62,6 +62,12 @@ protected:
     {
         if(event==m_replay)return false;
         const auto type=event->type();
+        if(type==QEvent::ApplicationDeactivate || type==QEvent::TouchCancel) {
+            m_target.clear();
+            m_area.clear();
+            m_tabletArea.clear();
+            return false;
+        }
         if(type==QEvent::TouchBegin || type==QEvent::MouseButtonPress || type==QEvent::TabletPress) {
             auto *target=qobject_cast<QWidget*>(object);
             if(type==QEvent::TouchBegin) {
@@ -178,13 +184,16 @@ private:
                 if(!area->property("_mobileScrollGaps").toBool())return false;
                 m_tabletArea=area;
                 m_tabletStart=global;
-                m_tabletOffset=area->verticalScrollBar()->value();
+                m_tabletHorizontal=area->property("_mobileScrollAxis").toInt()==int(Qt::Horizontal);
+                m_tabletOffset=(m_tabletHorizontal?area->horizontalScrollBar():area->verticalScrollBar())->value();
                 break;
             }
         }
         if(!m_tabletArea)return false;
         const QPointer<MenuPointerFilter> alive(this);
-        m_tabletArea->verticalScrollBar()->setValue(m_tabletOffset+m_tabletStart.y()-global.y());
+        auto *bar=m_tabletHorizontal?m_tabletArea->horizontalScrollBar():m_tabletArea->verticalScrollBar();
+        const int delta=m_tabletHorizontal?m_tabletStart.x()-global.x():m_tabletStart.y()-global.y();
+        bar->setValue(m_tabletOffset+delta);
         if(!alive)return true;
         if(type==QEvent::TabletRelease)m_tabletArea.clear();
         event->accept();
@@ -194,6 +203,7 @@ private:
     QPointer<QAbstractScrollArea> m_tabletArea;
     QPoint m_tabletStart;
     int m_tabletOffset=0;
+    bool m_tabletHorizontal=false;
 
     QPointer<QWidget> m_target;
     QPointer<QAbstractScrollArea> m_area;

@@ -43,6 +43,15 @@ private:
         if(!m_window)return false;
         auto *widget=qobject_cast<QWidget*>(watched);
         if(widget?widget->window()!=m_window:watched!=m_window->windowHandle())return false;
+        // A fresh native press is a new transaction, even if Android
+        // never delivered the previous release (for example during a fold).
+        if(type==QEvent::TouchBegin || type==QEvent::TabletPress ||
+           ((type==QEvent::MouseButtonPress || type==QEvent::MouseButtonDblClick) &&
+            static_cast<QMouseEvent*>(event)->source()==Qt::MouseEventNotSynthesized)) {
+            m_touch=m_pen=m_mouse=false;
+            m_native.invalidate();
+            return false;
+        }
         bool consume=false;
         if(m_touch && (type==QEvent::TouchUpdate || type==QEvent::TouchEnd || type==QEvent::TouchCancel)) {
             consume=true;if(type!=QEvent::TouchUpdate)m_touch=false;
