@@ -102,6 +102,13 @@ public:
         MobileTouchScroll::configure(m_scroll);
         MobileTouchScroll::restrictAxis(m_scroll,Qt::Horizontal);
         layout->addWidget(m_scroll,1);
+        // Keep transaction controls outside the scrolling options strip.
+        m_transactions=new QWidget(this);
+        m_transactionRow=new QHBoxLayout(m_transactions);
+        m_transactionRow->setContentsMargins(0,0,0,0);
+        m_transactionRow->setSpacing(2);
+        m_transactions->hide();
+        layout->addWidget(m_transactions);
         // Restore the native-options shortcut as requested. The active
         // tool chip remains the separate All Tools picker.
         if(options) {
@@ -221,6 +228,12 @@ public:
         ++m_generation;
         m_refresh.clear();
         m_used.clear();
+        m_transactions->hide();
+        while(auto *item=m_transactionRow->takeAt(0)) {
+            delete item->widget();
+            delete item;
+        }
+        m_penScrollActive=false;
         const QString shortId=id.section(QLatin1Char('/'),-1);
         const QString shortLabel=shortId==QStringLiteral("KisToolSelectContiguous")?
             QObject::tr("Wand"):shortId==QStringLiteral("KisToolSelectOutline")?
@@ -269,8 +282,8 @@ public:
             shortId==QStringLiteral("KisToolSelectPolygonal") ||
             shortId==QStringLiteral("KisToolSelectPath") ||
             shortId==QStringLiteral("KisToolSelectMagnetic");
-        // Finish/Cancel and native Apply are appended after ordinary
-        // settings so they remain adjacent at the right end of the row.
+        // Finish/Cancel and native Apply remain adjacent in a fixed
+        // transaction strip, independent of the scroll position.
         if(shortId.startsWith(QStringLiteral("KisToolSelect"))) {
             addSectionChoices("sectionAction",QObject::tr("Combine"),{
                 QObject::tr("Replace"),QObject::tr("Intersect"),QObject::tr("Add"),
@@ -492,8 +505,9 @@ public:
         named("cmbFill",QObject::tr("Fill"));
         if(m_row->count()==0)addCommonOptions();
 
-        // Use native in-progress stroke transactions. End actions always
-        // stay at the end of the compact subtool strip.
+        // Use native in-progress stroke transactions. Keep completion
+        // controls visible even when the options strip is scrolled.
+        const int transactionStart=m_row->count();
         if(finishablePath) {
             const QPointer<KoToolBase> path=nativeTool;
             auto *cancel=button(QObject::tr("Cancel"));
@@ -525,6 +539,24 @@ public:
                 control->setObjectName(QStringLiteral("mobileContextDone"));
             if(!control->objectName().isEmpty())control->style()->polish(control);
         }
+        while(m_row->count()>transactionStart) {
+            auto *item=m_row->takeAt(transactionStart);
+            if(auto *control=item->widget()) {
+                control->setParent(m_transactions);
+                // Compact icon targets leave room for mode selection on
+                // narrow phones; the full text remains accessible.
+                const bool cancel=control->objectName()==QStringLiteral("mobileContextCancel");
+                if(auto *chip=qobject_cast<QToolButton*>(control)) {
+                    chip->setText(cancel?QString(QChar(0x00d7)):QString(QChar(0x2713)));
+                    chip->setFixedWidth(40);
+                    chip->setStyleSheet(QStringLiteral("font-size:19px;"));
+                }
+                m_transactionRow->addWidget(control);
+                control->show();
+            }
+            delete item;
+        }
+        m_transactions->setVisible(m_transactionRow->count()>0);
         m_row->addStretch();
         m_scroll->setWidget(content);
         content->installEventFilter(this);
@@ -580,6 +612,7 @@ protected:
     void hideEvent(QHideEvent *event) override
     {
         m_sync->stop();
+        m_penScrollActive=false;
         QFrame::hideEvent(event);
     }
 
@@ -600,6 +633,7 @@ private:
         const QString key=QString::fromLatin1(name);
         for(const auto &root:m_options) {
             if(!root)continue;
+            if(root->objectName()==key)return root.data();
             if(auto *child=root->findChild<QWidget*>(key))return child;
             auto collections=root->findChildren<KisOptionCollectionWidget*>();
             if(auto *collection=qobject_cast<KisOptionCollectionWidget*>(root.data()))
@@ -1190,6 +1224,8 @@ private:
     QSet<QWidget*> m_used;
     QToolButton *m_tool=nullptr;
     QScrollArea *m_scroll=nullptr;
+    QWidget *m_transactions=nullptr;
+    QHBoxLayout *m_transactionRow=nullptr;
     bool m_penScrollActive=false;
     QPoint m_penScrollStart;
     int m_penScrollValue=0;
