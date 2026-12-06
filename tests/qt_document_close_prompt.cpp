@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QTest>
 #include "mobile_core/document_close_prompt.h"
+#include "mobile_core/file_format_picker.h"
 static void check(bool ok,const char *why){if(!ok)qFatal("%s",why);}
 static MobileTransientPanel *page(QWidget &host){for(auto *frame:host.findChildren<QFrame*>())if(auto *panel=dynamic_cast<MobileTransientPanel*>(frame))if(panel->isVisible())return panel;return nullptr;}
 static QPushButton *button(QWidget *panel,const QString &text){for(auto *b:panel->findChildren<QPushButton*>())if(b->text()==text)return b;qFatal("close button missing");return nullptr;}
@@ -19,5 +20,12 @@ int main(int argc,char **argv){
  QTimer::singleShot(20,&host,[&](){page(host)->close();});check(mobileConfirmDocumentClose(&view,"Test")==QDialog::Rejected,"outside dismissal must cancel");QTest::qWait(20);
  QTimer::singleShot(20,&host,[&](){button(page(host),QString::fromUtf8("‹ Back"))->click();});check(mobileConfirmDocumentClose(&view,"Test")==QDialog::Rejected,"Back must not save/discard");QTest::qWait(20);
  auto *doomed=new QWidget(&host);doomed->show();QTimer::singleShot(20,&host,[&](){delete doomed;});check(mobileConfirmDocumentClose(doomed,"Test")==QDialog::Rejected,"destroyed view caused Save/Discard");
+ const MobileFileFormatPicker::Formats formats{{"application/x-krita","Krita document (.kra)"},{"image/png","PNG image (.png)"}};
+ QTest::qWait(20);QTimer::singleShot(30,&host,[&](){auto *panel=page(host);check(panel && panel->y()<100,"format picker is centered");auto *list=panel->findChild<QListWidget*>("mobileFileFormats");check(list && list->count()==2,"format choices lost");QTest::mouseClick(list->viewport(),Qt::LeftButton,Qt::NoModifier,list->visualItemRect(list->item(1)).center());});
+ check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as")=="image/png","format picker selected wrong MIME");
+ QTest::qWait(20);QTimer::singleShot(30,&host,[&](){button(page(host),QString::fromUtf8("‹ Back"))->click();});
+ check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as").isEmpty(),"Back must not start native file save");
+ QTest::qWait(20);QTimer::singleShot(30,&host,[&](){page(host)->close();});
+ check(MobileFileFormatPicker::choose(&host,&anchor,formats,"application/x-krita","Save as").isEmpty(),"outside must cancel format picker");
  qInfo("PASS: anchored close confirmation, Save, one-second discard, partial-hold cancellation, Back/outside and owner destruction");
 }

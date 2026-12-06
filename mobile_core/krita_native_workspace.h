@@ -1586,27 +1586,12 @@ public:
             };
             auto *body=page();
             auto *layout=qobject_cast<QVBoxLayout*>(body->layout());
-            // Combine the two panel-retention checkboxes into a
-            // single choice. All historical preference combinations
-            // remain representable and use the same persisted keys.
-            auto *persistentPanels=new MobileTouchComboBox(body);
-            persistentPanels->addItem(QObject::tr("Neither"),0);
-            persistentPanels->addItem(QObject::tr("Layers only"),1);
-            persistentPanels->addItem(QObject::tr("Floating wheel only"),2);
-            persistentPanels->addItem(QObject::tr("Layers + floating wheel"),3);
-            persistentPanels->setCurrentIndex(
-                (m_keepLayers?1:0)|(m_keepColor?2:0));
-            auto *floatingSliders=new MobileTouchComboBox(body);
-            floatingSliders->addItem(QObject::tr("Hidden"),0);
-            floatingSliders->addItem(QObject::tr("Size only"),1);
-            floatingSliders->addItem(QObject::tr("Opacity only"),2);
-            floatingSliders->addItem(QObject::tr("Size + Opacity"),3);
-            floatingSliders->setCurrentIndex(
-                (m_showSize?1:0)|(m_showOpacity?2:0));
-            layout->addWidget(new QLabel(QObject::tr("Keep panels fully visible"),body));
-            layout->addWidget(persistentPanels);
-            layout->addWidget(new QLabel(QObject::tr("Floating brush sliders"),body));
-            layout->addWidget(floatingSliders);
+            auto *keepLayers=new MobileMenuCheckBox(tr("Keep Layers open when drawing"),body);
+            keepLayers->setChecked(m_keepLayers);layout->addWidget(keepLayers);
+            auto *showSize=new MobileMenuCheckBox(tr("Floating brush size slider"),body);
+            auto *showOpacity=new MobileMenuCheckBox(tr("Floating brush opacity slider"),body);
+            showSize->setChecked(m_showSize);showOpacity->setChecked(m_showOpacity);
+            layout->addWidget(showSize);layout->addWidget(showOpacity);
             layout->addStretch(1);
             body=page();layout=qobject_cast<QVBoxLayout*>(body->layout());
             body->setObjectName(QStringLiteral("mobileColorSettingsBody"));
@@ -1627,6 +1612,8 @@ public:
             auto *fadeToolbars=new MobileMenuCheckBox(tr("Fade idle toolbars"),body);
             fadeToolbars->setChecked(m_fadeToolbars);
             layout->addWidget(fadeToolbars);
+            auto *keepColor=new MobileMenuCheckBox(tr("Keep color wheel fully opaque"),body);
+            keepColor->setChecked(m_keepColor);layout->addWidget(keepColor);
             auto *fadeDetails=new QWidget(body);
             auto *fadeForm=new QFormLayout(fadeDetails);
             fadeForm->setContentsMargins(0,0,0,0);
@@ -1672,7 +1659,7 @@ public:
             };
             fillDragChoices(opacityDrag,MobileToolbarDrag::assignment("opacity"));
             fillDragChoices(sizeDrag,MobileToolbarDrag::assignment("size"));
-            for(auto *combo:{persistentPanels,floatingSliders,opacityDrag,sizeDrag})
+            for(auto *combo:{opacityDrag,sizeDrag})
                 combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
             // Visually resolve conflicts at selection time rather than
             // silently disabling one of the assignments on Save.
@@ -1710,13 +1697,10 @@ public:
             // Closing the dialog must not resume settings writes through
             // a deleted this pointer after the nested event loop exits.
             if(MobileMenuPage::exec(dialog,navigation,QSize(320,520))!=QDialog::Accepted || !alive || !host)return;
-            const int panelMode=persistentPanels->currentData().toInt();
-            m_keepLayers=bool(panelMode&1);
-            m_keepColor=bool(panelMode&2);
-            const int sliderMode=floatingSliders->currentData().toInt();
+            m_keepLayers=keepLayers->isChecked();
+            m_keepColor=keepColor->isChecked();
             const bool oldSize=m_showSize,oldOpacity=m_showOpacity;
-            m_showSize=bool(sliderMode&1);
-            m_showOpacity=bool(sliderMode&2);
+            m_showSize=showSize->isChecked();m_showOpacity=showOpacity->isChecked();
             QSettings settings;
             settings.setValue(QStringLiteral("MobileStudio/keepLayersOpen"),m_keepLayers);
             settings.setValue(QStringLiteral("MobileStudio/keepColorOpen"),m_keepColor);
@@ -3044,6 +3028,8 @@ private:
         for(auto *frame:canvas->findChildren<QFrame*>(QString(),Qt::FindDirectChildrenOnly))
             if(frame->property("mobileCommandToolbar").toBool())
                 controls.append({QStringLiteral("toolbar/%1").arg(toolbar++),frame});
+        const QSet<QString> temporary={QStringLiteral("context"),QStringLiteral("tool-options"),
+            QStringLiteral("brush-options"),QStringLiteral("text-options")};
         QVector<MobileLayoutReflow::Item> items;QVector<QWidget*> widgets;QSet<QString> included;
         for(const auto &entry:controls) {
             auto *widget=entry.second;included.insert(entry.first);
@@ -3055,11 +3041,12 @@ private:
             }
             const QRect reference=m_snapReferences.value(entry.first);
             if(!reference.isValid())continue;
-            items.append({reference,widget->geometry(),widget->isVisible()});widgets.append(widget);
+            const bool participates=!temporary.contains(entry.first) && !widget->property("mobileToolbarExtended").toBool();
+            items.append({reference,widget->geometry(),widget->isVisible(),participates});widgets.append(widget);
         }
         // A deleted/rebuilt toolbar still supplies the original snap bridge.
         for(auto it=m_snapReferences.cbegin();it!=m_snapReferences.cend();++it)if(!included.contains(it.key())) {
-            items.append({it.value(),{},false});widgets.append(nullptr);
+            items.append({it.value(),{},false,!temporary.contains(it.key())});widgets.append(nullptr);
         }
         auto fixed=MobileNativeCommandLayout::cameraCutouts(canvas);
         const std::array<QWidget*,3> fixedWidgets{m_showLayers.data(),m_selectionDismiss.data(),m_cloneSourceButton.data()};

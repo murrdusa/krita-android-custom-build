@@ -484,8 +484,17 @@ def main(root:Path):
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/layout_snap.h").write_text(
         (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
-    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h","tool_parameter.h","menu_content.h","flick_motion.h","search_control.h"):
+    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h","tool_parameter.h","menu_content.h","flick_motion.h","search_control.h","file_format_picker.h"):
         (root/"libs/ui"/header).write_text((own/"mobile_core"/header).read_text(encoding="utf-8"),encoding="utf-8")
+    file_dialog=root/"libs/widgetutils/KoFileDialog.cpp"
+    file_source=file_dialog.read_text(encoding="utf-8")
+    file_source=one(file_source,"constexpr bool withAllSupportedEntry = true;",
+        "const bool withAllSupportedEntry = mimeTypeList.size() > 1;","single-format file filter")
+    file_source=one(file_source,"if (mimeSelector.exec() == QDialog::Accepted)",
+        "if (d->filterList.size() == 1 || mimeSelector.exec() == QDialog::Accepted)","skip duplicate single-format Android prompt")
+    file_source=one(file_source,"const QString selectedFilter = mimeSelector.textValue();",
+        "const QString selectedFilter = d->filterList.size() == 1 ? d->filterList.first() : mimeSelector.textValue();","retain native single-format suffix")
+    file_dialog.write_text(file_source,encoding="utf-8")
     paint_file=root/"libs/ui/tool/kis_tool_paint.cc"
     paint=one(paint_file.read_text(encoding="utf-8"),'#include "kis_tool_paint.h"',
         '#include "kis_tool_paint.h"\n#ifdef Q_OS_ANDROID\n#include "brush_feedback.h"\n#endif',"mobile eraser feedback include")

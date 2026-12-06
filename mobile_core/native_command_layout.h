@@ -968,6 +968,7 @@ private:
             if(geometry.isValid())m_toolbar->setGeometry(geometry);
         }
         placeHistory(m_toolbar,main.edge,0,history);
+        m_toolbar->setProperty("mobileToolbarExtended",main.extend || main.fillWidth);
         arrangeInline(m_toolbar,main,m_bars.first().extend);
         QList<QRect> occupied=cutouts;
         if(!m_canvasOnly) {
@@ -984,6 +985,7 @@ private:
                 if(spec.edge!=edge)continue;
                 auto *frame=m_extra.at(i);
                 const bool extended=spec.extend;
+                frame->setProperty("mobileToolbarExtended",spec.extend || spec.fillWidth);
                 if(spec.placement.isValid()) {
                     bool showHistory=historyAvailable && spec.colorHistory;
                     QRect geometry;

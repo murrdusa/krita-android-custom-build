@@ -65,7 +65,7 @@ inline QRect moved(QRect raw,const QRect &bounds,const QVector<QRect> &others,Lo
 // Repack only genuinely touching/snap-connected controls. Reference rectangles
 // remain unchanged while controls hide/show; current sizes never get scaled.
 namespace MobileLayoutReflow {
-struct Item {QRect reference,current;bool visible=true;};
+struct Item {QRect reference,current;bool visible=true;bool participates=true;};
 inline QVector<QRect> compact(const QVector<Item> &items,const QRect &bounds,const QList<QRect> &fixed={})
 {
     QVector<QRect> result;for(const auto &item:items)result.append(item.current);
@@ -75,6 +75,7 @@ inline QVector<QRect> compact(const QVector<Item> &items,const QRect &bounds,con
         QVector<int> group(items.size());for(int i=0;i<group.size();++i)group[i]=i;
         const auto root=[&group](int i){while(group[i]!=i)i=group[i];return i;};
         for(int i=0;i<items.size();++i)for(int j=i+1;j<items.size();++j) {
+            if(!items[i].participates || !items[j].participates)continue;
             const QRect a=items[i].reference,b=items[j].reference;
             if(!a.isValid() || !b.isValid())continue;
             const bool cross=vertical?overlaps(a.left(),a.right(),b.left(),b.right()):overlaps(a.top(),a.bottom(),b.top(),b.bottom());
@@ -83,7 +84,7 @@ inline QVector<QRect> compact(const QVector<Item> &items,const QRect &bounds,con
             if(cross && (qAbs(forward-MobileLayoutSnap::gap)<=3 || qAbs(backward-MobileLayoutSnap::gap)<=3))
                 group[root(j)]=root(i);
         }
-        for(int g=0;g<items.size();++g)if(root(g)==g) {
+        for(int g=0;g<items.size();++g)if(root(g)==g && items[g].participates) {
             QRect extent;QVector<int> active;bool affected=false;
             for(int i=0;i<items.size();++i)if(root(i)==g) {
                 affected|=!items[i].visible || (vertical?items[i].current.height()!=items[i].reference.height():items[i].current.width()!=items[i].reference.width());

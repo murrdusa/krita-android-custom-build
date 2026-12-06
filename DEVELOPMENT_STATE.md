@@ -2,6 +2,12 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 5 — stable temporary options, save format menu, explicit checkboxes
+
+- Temporary Tool Options/Brush Options/Text Options/context bars remain obstacles while visible but no longer connect persistent snap groups. Extended/full-width toolbars stay anchored during compaction. Added repeated dock-hide/show reproduction alongside existing wheel/history/toolbar packing tests; local passes.
+- Save As/Export use an anchored, touch-scrolling format picker with collapsed search and all native-supported MIME formats; Back/outside cancel. Android SAF still handles destination selection and Krita still serializes data. Single-format KoFileDialog skips only its redundant format prompt, retaining native suffix construction. Real picker selection/cancellation tests pass locally.
+- Replaced panel/slider combinations with explicit checkboxes: Keep Layers open when drawing, Floating brush size slider, Floating brush opacity slider. The old keepColorOpen preference only bypassed wheel fading, so it now appears as Keep color wheel fully opaque under Fading; no preference values/defaults changed. The former combined label incorrectly suggested screen bounds/visibility.
+- PC Android build and phone verification pending. Phone connected for testing; protect current artwork before installation. No public upload.
 ## December 5 — focused Settings pages
 
 - Removed the decorative Touch & stylus / Display & controls / Shortcuts & presets headings and the second category dropdown. Each Settings entry now opens its named page directly; Back returns to the flat Settings list. Only the selected page participates in layout sizing.

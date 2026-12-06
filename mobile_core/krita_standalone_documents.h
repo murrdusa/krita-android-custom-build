@@ -41,6 +41,7 @@
 #include "saved_version_archive.h"
 #include "open_document_destination_policy.h"
 #include "view_identity_guard.h"
+#include "file_format_picker.h"
 
 class MobileKritaStandaloneDocuments final : public MobileDocumentHostPort,
                                             public QEnableSharedFromThis<MobileKritaStandaloneDocuments>
@@ -508,7 +509,23 @@ private:
             if(!stillSelected())return false;
             const QString preferred=unsupportedMime || currentMime.isEmpty() || readOnlyPhotoshop?
                 nativeMime:QString::fromLatin1(currentMime);
-            dialog.setMimeTypeFilters(formats,preferred);
+            QStringList ordered=formats;ordered.removeDuplicates();ordered.sort();
+            const QStringList common={nativeMime,QStringLiteral("image/png"),QStringLiteral("image/jpeg"),
+                QStringLiteral("image/webp"),QStringLiteral("image/vnd.adobe.photoshop"),QStringLiteral("image/tiff"),QStringLiteral("image/openraster")};
+            for(auto it=common.crbegin();it!=common.crend();++it)if(ordered.removeAll(*it))ordered.prepend(*it);
+            MobileFileFormatPicker::Formats choices;
+            for(const auto &mime:ordered){
+                QString description=KisMimeDatabase::descriptionForMimeType(mime);if(description.isEmpty())description=mime;
+                const auto suffixes=KisMimeDatabase::suffixesForMimeType(mime);
+                if(!suffixes.isEmpty())description+=QStringLiteral(" (.%1)").arg(suffixes.first());
+                choices.append({mime,description});
+            }
+            auto *canvas=m_runtime->window()->nativeCanvas();
+            auto *anchor=canvas?canvas->findChild<QWidget*>(QStringLiteral("_mobileNativeMoreButton")):nullptr;
+            const QString picked=MobileFileFormatPicker::choose(canvas,anchor,choices,preferred,
+                exporting?QObject::tr("Export format"):QObject::tr("Save as"));
+            if(picked.isEmpty() || !stillSelected())return false;
+            dialog.setMimeTypeFilters(QStringList{picked},picked);
             target=MobileNativeDocumentPathPolicy::localFilePath(
                 dialog.filename());
             if(target.isEmpty() || !stillOwnedSelected())

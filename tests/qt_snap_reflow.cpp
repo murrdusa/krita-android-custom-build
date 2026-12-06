@@ -50,5 +50,15 @@ int main(int argc,char **argv) {
         layout=MobileLayoutReflow::compact(stack,bounds);
         check(layout[0]==(i%2?sphere:QRect(34,740,160,160)),"repeated toggles accumulated layout drift");
     }
+    // A full-width temporary bottom strip used to bridge a side toolbar,
+    // wheel and sphere, pulling them across the canvas when closed.
+    const QRect rail(0,0,70,900),toolStrip(72,852,528,48);
+    const QRect smallWheel(72,650,200,200),smallSphere(72,488,160,160);
+    QVector<Item> dock{{rail,rail,true,false},{smallWheel,smallWheel,true},{smallSphere,smallSphere,true},{toolStrip,toolStrip,false,false}};
+    for(int i=0;i<10;++i){
+        dock[3].visible=i%2;
+        const auto placed=MobileLayoutReflow::compact(dock,bounds);
+        check(placed[0]==rail && placed[1]==smallWheel && placed[2]==smallSphere,"temporary dock bridged persistent controls or moved the extended toolbar");
+    }
     qInfo("PASS: edgeward reflow, hide/show restoration, size-preserving history, chains, toolbars, obstacles and unrelated panels");
 }
