@@ -1296,7 +1296,13 @@ private:
             if(slot==1 && !available.eraser && fallback)continue;
             auto preset=src->resourceForIndex(src->index(row,0)).dynamicCast<KisPaintOpPreset>();
             if(slot==1 && !available.eraser)fallback=preset;
-            else if(slot!=2 || !smudgeEngineOnly || isSmudge(preset))return preset;
+            else if(slot!=2 || !smudgeEngineOnly)return preset;
+            else if(isSmudge(preset)) {
+                // Use a neutral dulling blender for cross-engine brush tips.
+                // Smearing presets may depend on their original specialized tip.
+                if(preset->settings()->getInt(QStringLiteral("SmudgeRateMode"),0)==1)return preset;
+                if(!fallback)fallback=preset;
+            }
         }
         return fallback;
     }
