@@ -2232,11 +2232,11 @@ private:
         const auto type=event->type();
         if(type==QEvent::ApplicationDeactivate) {
             m_eyedropperInput=QEvent::None;
+            endVolumeTool();
             armEyedropper(false);
             clearToolbarPreview();
             return false;
         }
-        if(type==QEvent::ApplicationDeactivate)endVolumeTool();
         if(m_eyedropperArmed && type==QEvent::KeyPress &&
            static_cast<QKeyEvent*>(event)->key()==Qt::Key_Escape) {
             armEyedropper(false);
