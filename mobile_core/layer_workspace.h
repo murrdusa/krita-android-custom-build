@@ -559,7 +559,10 @@ public:
 
     void syncSelectionContext()
     {
-        if(m_deleteImage || m_reloading)return;
+        // Native clipping and reorder operations temporarily own the
+        // selected-node set. Do not collapse it to the active layer.
+        if(m_deleteImage || m_reloading || m_clipBusy ||
+           m_clipPropertyPending || m_reorderPending)return;
         auto *m=manager();
         auto *view=m_engine.manager();
         if(m && view && !allowsMultiple()) {
@@ -1380,7 +1383,7 @@ private:
         auto *nodes=manager();
         if(!image || !view || !nodes ||
            view->image().toStrongRef()!=image)return false;
-        if(m_reorderPending || m_clipBusy || m_clipPropertyPending)return false;
+        if(m_deleteImage || m_reorderPending || m_clipBusy || m_clipPropertyPending)return false;
         const KisNodeSP target=creationTarget(image);
         const bool validTarget=bool(target);
         // Newly created or emptied canvases can have no selectable layer
@@ -1391,17 +1394,26 @@ private:
             if(!canRetarget(transform))return false;
             m_engine.freehandBrush();
         }
-        if(!m_engine.manager() ||
-           m_engine.manager()->image().toStrongRef()!=image)return false;
+        const auto sameContext=[this,image,nodes]() {
+            return m_engine.manager() &&
+                m_engine.manager()->image().toStrongRef()==image &&
+                manager()==nodes && !m_deleteImage && !m_reorderPending &&
+                !m_clipBusy && !m_clipPropertyPending;
+        };
+        if(!sameContext())return false;
         if(validTarget) {
-            if(!m_engine.selectLayer(target))return false;
+            if(!inImage(target,image) || !m_engine.selectLayer(target) ||
+               !sameContext() || !inImage(target,image))return false;
             nodes->slotSetSelectedNodes(KisNodeList{target});
-        } else {
-            // An empty document has no layer to target. Leave insertion
-            // placement to Krita's native node manager.
-            nodes->slotSetSelectedNodes(KisNodeList());
+            return sameContext() && inImage(target,image) &&
+                nodes->activeNode()==target &&
+                nodes->selectedNodes()==KisNodeList{target} &&
+                (!mask || (target->inherits("KisLayer") && target->isEditable()));
         }
-        return true;
+        // An empty document has no layer to target. Leave insertion
+        // placement to Krita's native node manager.
+        nodes->slotSetSelectedNodes(KisNodeList());
+        return sameContext() && nodes->selectedNodes().isEmpty();
     }
 
     KisNodeManager *manager() const
@@ -2328,6 +2340,9 @@ private:
             return true;
         };
         if(!stillContiguous())return;
+        // Preserve the explicit grouping selection during synchronous
+        // native activation and selection notifications.
+        const QScopedValueRollback<bool> grouping(m_reloading,true);
         m->slotUiActivatedNode(a);
         if(!stillContiguous())return;
         m->slotSetSelectedNodes(chosen);
@@ -2737,6 +2752,9 @@ private:
             return true;
         };
         if(!stillValid())return;
+        // The brush-mode rail normally normalizes to a single layer.
+        // Native grouping intentionally needs multiple selected nodes.
+        const QScopedValueRollback<bool> grouping(m_reloading,true);
         m_active=chosen.contains(origin)?origin:chosen.first();
         m_selected=chosen;
         applySelection();
