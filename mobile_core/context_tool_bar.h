@@ -200,9 +200,17 @@ public:
         const QByteArray signature=slot+"(bool)";
         for(QObject *owner=button;owner;owner=owner->parent()) {
             if(owner->metaObject()->indexOfMethod(signature.constData())<0)continue;
+            const QPointer<MobileContextToolBar> self(this);
+            const QPointer<QObject> config(owner);
+            const QPointer<QAbstractButton> selected(button);
+            const QPointer<QObject> tool=m_nativeTool;
+            const quint64 generation=m_generation;
             button->setChecked(true);
-            const bool invoked=QMetaObject::invokeMethod(owner,slot.constData(),Qt::DirectConnection,Q_ARG(bool,true));
-            refreshControls();
+            if(!self || !config || !selected || !tool ||
+               self->m_generation!=generation || self->m_nativeTool!=tool)return false;
+            const bool invoked=QMetaObject::invokeMethod(config.data(),slot.constData(),Qt::DirectConnection,Q_ARG(bool,true));
+            if(self && self->m_generation==generation && tool && self->m_nativeTool==tool)
+                self->refreshControls();
             return invoked;
         }
         return false;
@@ -880,17 +888,22 @@ private:
                 // Preserve native exclusive-button state and dispatch one
                 // reset signal. The label and diagnostic read the tool's
                 // actual TransformToolMode property after dispatch.
+                const QPointer<MobileContextToolBar> self(this);
                 choice.button->setChecked(true);
+                if(!self || !invokedTool || self->m_generation!=generation ||
+                   self->m_nativeTool!=invokedTool || !choice.config || !choice.button)return;
                 const bool invoked=QMetaObject::invokeMethod(
                     choice.config.data(),choice.slot.constData(),
                     Qt::DirectConnection,Q_ARG(bool,true));
+                if(!self || !invokedTool || self->m_generation!=generation ||
+                   self->m_nativeTool!=invokedTool)return;
                 if(!invoked) {
                     qWarning() << "Mobile Transform Mode: native slot failed"
                                << choice.slot << choice.label;
                 } else {
                     qInfo() << "Mobile Transform Mode: native options slot invoked"
                             << choice.label << "checked"
-                            << choice.button->isChecked();
+                            << (choice.button && choice.button->isChecked());
                     // A later native transaction refresh can still change
                     // the selection. Log that rather than claiming the
                     // transform succeeded solely from invokeMethod(true).
