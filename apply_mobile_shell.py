@@ -1528,6 +1528,8 @@ void KisApplication::initializeAndroidScaling(KisConfig &cfg)
         app_entry_source.read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/krita_android_runtime.h").write_text(
         android_runtime_header.read_text(encoding="utf-8"),encoding="utf-8")
+    (root/"libs/ui/studio_text_input.h").write_text(
+        (own/"mobile_core/studio_text_input.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/krita_android_runtime.cpp").write_text(
         android_runtime_source.read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/android_document_intents.h").write_text(

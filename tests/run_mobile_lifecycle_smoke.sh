@@ -40,6 +40,7 @@ inputs=(
     "$repo/tests/qt_perspective_placement.cpp"
     "$repo/tests/mobile_layer_identity_regression.cpp"
     "$repo/tests/qt_android_document_intents.cpp"
+    "$repo/tests/qt_studio_text_input.cpp"
     "$repo/mobile_core/android_document_intents.cpp"
     "$repo/tests/qt_scroll_input_focus.cpp"
     "$repo/tests/qt_project_preview_cache.cpp"
@@ -83,7 +84,7 @@ fi
 
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive qt_perspective_placement mobile_layer_identity_regression qt_android_document_intents; do
+for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive qt_perspective_placement mobile_layer_identity_regression qt_android_document_intents qt_studio_text_input; do
     echo "Native Qt lifecycle tests: compiling $name"
     extra_flags=()
     if [[ "$name" == qt_toolbar_startup ]]; then
@@ -100,4 +101,4 @@ done
 python3 "$repo/tests/run_color_picker_regression.py"
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (18 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS (19 executables; exact source fingerprint $fingerprint)"
