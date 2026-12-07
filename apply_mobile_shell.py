@@ -3814,14 +3814,14 @@ void KisNodeManager::slotSomethingActivatedNodeImpl(KisNodeSP node, bool allowGl
 
         auto *tools = KoToolManager::instance();
         const QString activeId = tools->activeToolId();
-        KoToolBase *transform = nullptr;
+        QPointer<KoToolBase> transform;
         auto *nodes = m_view->nodeManager();
         if (activeId.section(QLatin1Char('/'), -1) == QStringLiteral("KisToolTransform") &&
             (node != nodes->activeNode() || nodes->selectedNodes() != KisNodeList{node})) {
             transform = tools->toolById(m_view->canvasBase(), activeId);
             bool canRetarget = false;
             if (!transform ||
-                !QMetaObject::invokeMethod(transform, "mobileCanRetargetLayers",
+                !QMetaObject::invokeMethod(transform.data(), "mobileCanRetargetLayers",
                                            Qt::DirectConnection, Q_RETURN_ARG(bool, canRetarget)) ||
                 !canRetarget) {
                 m_view->showFloatingMessage(
@@ -3838,8 +3838,10 @@ void KisNodeManager::slotSomethingActivatedNodeImpl(KisNodeSP node, bool allowGl
         }
         if (nodes->activeNode() != node) return;
         nodes->slotSetSelectedNodes(KisNodeList{node});
-        if (transform && !selection->hasShapeSelection()) {
-            QMetaObject::invokeMethod(transform, "mobileRetargetLayers", Qt::DirectConnection);
+        if (transform && !selection->hasShapeSelection() &&
+            tools->activeToolId() == activeId &&
+            tools->toolById(m_view->canvasBase(), activeId) == transform.data()) {
+            QMetaObject::invokeMethod(transform.data(), "mobileRetargetLayers", Qt::DirectConnection);
             return;
         }
     } else
@@ -3860,7 +3862,7 @@ void KisNodeManager::slotSomethingActivatedNodeImpl(KisNodeSP node, bool allowGl
         m_view->nodeManager()->slotNonUiActivatedNode(node);
     }""","retain the desktop selection edit sequence")
     selection=one(selection,"#include <KoToolManager.h>",
-        "#include <KoToolManager.h>\n#include <KoToolBase.h>",
+        "#include <KoToolManager.h>\n#include <KoToolBase.h>\n#include <QPointer>",
         "use the native Transform tool to retarget the selection")
     selection_file.write_text(selection,encoding="utf-8")
 
