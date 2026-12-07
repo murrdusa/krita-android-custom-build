@@ -6,7 +6,11 @@
 #include <QTest>
 #include "mobile_core/native_command_layout.h"
 #include "mobile_core/layer_rail_geometry.h"
-struct MobileCommandLayoutTestAccess {static QString choose(MobileNativeCommandLayout *layout,QWidget *parent) {return layout->chooseCommand(parent,{});}};
+struct MobileCommandLayoutTestAccess {
+ static QString choose(MobileNativeCommandLayout *layout,QWidget *parent) {return layout->chooseCommand(parent,{});}
+ static QString profile(MobileNativeCommandLayout *layout) {return layout->m_profile;}
+ static int opacity(MobileNativeCommandLayout *layout) {return layout->m_bars.isEmpty()?-1:layout->m_bars.first().opacity;}
+};
 static void check(bool ok,const char *why){if(!ok)qFatal("%s",why);}
 int main(int argc,char **argv){
  QApplication app(argc,argv);QTemporaryDir temp;app.setOrganizationName("PhonePortrait");app.setApplicationName("Studio");
@@ -154,5 +158,49 @@ int main(int argc,char **argv){
   home.setText("Home shortcut");QTest::qWait(10);
   for(auto *b:canvas->findChildren<QToolButton*>())if(b->property("_mobileToolbarCommandId").toString()=="home")check(b->isHidden(),"legacy Home reappeared after shortcut/action change");
  }
- qInfo("PASS: 240–540px phone toolbar wrapping, minimal commands, half-row sliders, horizontal Layers defaults and saved layout retention");
+ {
+  QSettings().clear();
+  QMainWindow host;host.resize(360,900);auto *canvas=new QWidget;host.setCentralWidget(canvas);
+  QPixmap pixel(32,32);pixel.fill(Qt::white);QIcon icon(pixel);QAction home("Home",&host);home.setIcon(icon);
+  MobileNativeCommandLayout::Commands commands;
+  const QStringList ids{"paint","erase","blend","tools","layers","color","tool-settings","selection","transform","reference-images","liquify"};
+  for(const auto &id:ids)commands.insert(id,new QAction(icon,id,&host));
+  auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,commands,ids,{});
+  check(layout,"transition fixture installation failed");
+  host.show();QTest::qWait(250);
+  QSettings settings;
+  const QString folded=MobileWorkspaceProfiles::closest(settings,canvas->size());
+  check(!folded.isEmpty(),"initial folded profile missing");
+  const QString foldedKey=MobileWorkspaceProfiles::group(folded)+"toolbars";
+  auto foldedBars=settings.value(foldedKey).toList();
+  check(!foldedBars.isEmpty(),"initial folded toolbars missing");
+  auto first=foldedBars.first().toMap();first.insert("opacity",83);foldedBars[0]=first;
+  settings.setValue(foldedKey,foldedBars);layout->reloadSettings();QTest::qWait(250);
+  host.resize(928,1080);QTest::qWait(350);
+  const QString unfolded=MobileWorkspaceProfiles::closest(settings,canvas->size());
+  check(!unfolded.isEmpty() && unfolded!=folded,"unfolded viewport did not receive its own profile");
+  const QString unfoldedKey=MobileWorkspaceProfiles::group(unfolded)+"toolbars";
+  auto unfoldedBars=settings.value(unfoldedKey).toList();
+  check(!unfoldedBars.isEmpty(),"unfolded toolbars missing");
+  first=unfoldedBars.first().toMap();first.insert("opacity",71);unfoldedBars[0]=first;
+  settings.setValue(unfoldedKey,unfoldedBars);layout->reloadSettings();QTest::qWait(250);
+  host.resize(280,900);QTest::qWait(350);
+  const QString narrow=MobileWorkspaceProfiles::closest(settings,canvas->size());
+  check(!narrow.isEmpty() && narrow!=folded && narrow!=unfolded,"narrow window did not receive an independent profile");
+  const auto profileIds=MobileWorkspaceProfiles::saved(settings);
+  for(int cycle=0;cycle<2;++cycle){
+   for(const QSize size:{QSize(360,900),QSize(928,1080),QSize(280,900)}){
+    host.resize(size);QTest::qWait(350);
+    const QString expected=size.width()==360?folded:size.width()==928?unfolded:narrow;
+    check(MobileWorkspaceProfiles::closest(settings,canvas->size())==expected,"screen transition lost its original profile");
+    check(MobileCommandLayoutTestAccess::profile(layout)==expected,"active workspace did not switch to the expected profile");
+    if(expected==folded)check(MobileCommandLayoutTestAccess::opacity(layout)==83,"folded toolbar customization was not loaded");
+    if(expected==unfolded)check(MobileCommandLayoutTestAccess::opacity(layout)==71,"unfolded toolbar customization was not loaded");
+    check(MobileWorkspaceProfiles::saved(settings)==profileIds,"repeated transitions created redundant profiles");
+    check(settings.value(foldedKey).toList()==foldedBars && settings.value(unfoldedKey).toList()==unfoldedBars,"screen transition overwrote customized toolbar settings");
+    check(layout->buttonForCommand("paint"),"screen transition lost the paint command");
+   }
+  }
+ }
+ qInfo("PASS: phone toolbar wrapping, minimal commands, horizontal Layers defaults and repeated folded/unfolded/narrow workspace profile restoration");
 }
