@@ -31,6 +31,8 @@ int main(int argc,char **argv)
 {
     QApplication app(argc,argv);
     using Intents=MobileAndroidDocumentIntents;
+    if(!Intents::active())return 9;
+    if(!Intents::enqueue(QStringLiteral("first.kra")))return 10;
     Intents::activate();
     QWidget window;
     auto host=QSharedPointer<FakeIntentHost>::create();

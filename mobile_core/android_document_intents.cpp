@@ -20,7 +20,9 @@
 #include "document_host_port.h"
 
 namespace {
-std::atomic_bool s_active{false};
+// Android uses the independent document host for every launch.
+// Accept requests even before runtime initialization reaches activate().
+std::atomic_bool s_active{true};
 QPointer<QWidget> s_window;
 QSharedPointer<MobileDocumentHostPort> s_documentHost;
 // A previous Android window can be destroyed after a replacement host
