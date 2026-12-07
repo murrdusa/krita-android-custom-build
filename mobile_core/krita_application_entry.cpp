@@ -11,19 +11,26 @@
 #include "engine_only_bootstrap.h"
 #include "crash_report.h"
 
-bool MobileKritaApplicationEntry::start()
+void MobileKritaApplicationEntry::beginStartupDiagnostics()
 {
     // Preserve crash diagnostics without providing or selecting another
     // application interface. Canvas success is reported asynchronously.
     QSettings settings;
     MobileCrashReport::rememberPreviousSession(settings);
     const QString pending=MobileEngineOnlyStartupPolicy::pendingKey();
-    if(settings.value(pending,false).toBool())
-        settings.setValue(
-            QStringLiteral("MobileStudio/previousBootInterrupted"),true);
+    settings.setValue(QStringLiteral("MobileStudio/previousBootInterrupted"),
+                      settings.value(pending,false).toBool());
+    settings.setValue(QStringLiteral("MobileStudio/standaloneLastPhase"),
+                      QStringLiteral("Beginning native Android startup"));
     settings.setValue(pending,true);
     settings.sync();
 
+    }
+
+bool MobileKritaApplicationEntry::start(bool diagnosticsStarted)
+{
+    if(!diagnosticsStarted)beginStartupDiagnostics();
+    QSettings settings;
     if(MobileEngineOnlyBootstrap::launch())
         return true;
 

@@ -9,6 +9,7 @@
 class MobileKritaApplicationEntry final
 {
 public:
-    static bool start();
+    static void beginStartupDiagnostics();
+    static bool start(bool diagnosticsStarted=false);
 };
 #endif
