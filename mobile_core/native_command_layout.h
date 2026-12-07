@@ -215,6 +215,7 @@ public:
         saveBars();requestPosition();
     }
     std::function<void(const QString&,qreal,bool)> onInlineParameter;
+    std::function<void()> beforeInlineAdjustment;
     void syncInlineParameters(qreal size,qreal opacity,qreal maximum) {
         m_inlineSize=size;m_inlineOpacity=opacity;m_inlineMaximum=maximum;
         QVector<QFrame*> frames=m_extra;frames.prepend(m_toolbar);
@@ -1059,6 +1060,7 @@ private:
             auto *slider=new MobileInlineBrushSlider(role,verticalEdge(edge)?Qt::Vertical:Qt::Horizontal,frame);
             slider->setRange(role==QStringLiteral("size")?.01:0,role==QStringLiteral("size")?m_inlineMaximum:1);
             slider->setValue(role==QStringLiteral("size")?m_inlineSize:m_inlineOpacity);
+            slider->beforeAdjustment=[this]() {const auto refresh=beforeInlineAdjustment;if(refresh)refresh();};
             slider->onValueChanged=[this,role](qreal value,bool final) {const auto changed=onInlineParameter;if(changed)changed(role,value,final);};
             slider->hide();row->addWidget(slider);
         }

@@ -2,6 +2,15 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 6 — layer verification, startup diagnostics and tool safety
+
+- Fold6 scratch-canvas tests on the earlier 00a33b1 build verified layer creation, independent strokes, locking, visibility, alpha lock, clipping, opacity, duplication, confirmed deletion, move down/undo, transparency masks, grouping, child visibility and group collapse/expand. Group undo restored both original strokes and hierarchy. Drag reorder remains unverified because the available bridge gesture did not reproduce hold-then-drag.
+- Subsequent source fixes reject empty or invalidated grouping targets, guard temporary eraser/blur preset lifetimes, and restore volume-tool state on application deactivation. Physical volume-button behavior remains unverified.
+- Immediate post-install startup on 4e6382e showed a black screen without a native initialization milestone in the available logs. Added five native startup diagnostic milestones in 33f49ba; exact Android build succeeded in 174.6 seconds. Startup root cause remains unresolved, and the diagnostic build has not been device-tested.
+- Selection editing now holds a guarded native Transform reference and checks active-tool identity again after node activation (0ec77b2). Exact Android build succeeded in 171.4 seconds. This is a defensive source fix rather than a reproduced device crash.
+- Inline slider interruption now distinguishes actual native parameter objects even when labels, units and ranges match (f375494). Added a regression for switching between two identical tolerance controls during an adjustment. All 15 lifecycle executables passed, including the new case; source fingerprint c0a0b67e8e8b244062720728b6dacb6d14119c0a8834fd62feafadc91ac4f132. Exact Android build f375494 succeeded in 209.2 seconds. Follow-up refreshes parameter identity immediately before slider movement, release or cancellation, closing the gap between periodic refreshes. Regression tests verify normal gestures still commit and a target switch before release cannot modify the replacement control. All 15 lifecycle executables passed again; source fingerprint a88bc0e44243bf2a77fce62b797396f71b15e96c80da29eb4a2875d8e8e02667. Physical gesture verification remains pending.
+- Device testing is parked while the app is not foregrounded or the phone is unavailable. No existing artwork modified and no public APK publication performed in this session.
+
 ## December 5 — stable temporary options, save format menu, explicit checkboxes
 
 - Temporary Tool Options/Brush Options/Text Options/context bars remain obstacles while visible but no longer connect persistent snap groups. Extended/full-width toolbars stay anchored during compaction. Added repeated dock-hide/show reproduction alongside existing wheel/history/toolbar packing tests; local passes.

@@ -1444,6 +1444,7 @@ public:
         m_toolbarLayout=layout;
         if(layout) {
             const QPointer<MobileKritaNativeWorkspace> alive(this);
+            layout->beforeInlineAdjustment=[alive]() {if(alive)alive->syncInlineBrushParameters();};
             layout->onInlineParameter=[alive](const QString &role,qreal value,bool final) {
                 if(!alive || alive->m_canvasLayoutEditing || !alive->m_engine.hasDocument())return;
                 MobileToolParameter parameter;

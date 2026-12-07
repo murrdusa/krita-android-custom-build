@@ -47,5 +47,20 @@ int main(int argc,char **argv) {
     const int beforeTargetRelease=updates;
     QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
     check(updates==beforeTargetRelease && slider.value()==60,"stale release modified replacement target");
-    qInfo("PASS: native parameter ranges, commits, disabled/deleted controls, brush preservation, slider curves, target identity and gesture interruption");
+    QObject *currentTarget=&firstTarget;
+    slider.configureParameter("Tolerance","",1,100,20,false,true,currentTarget);
+    slider.beforeAdjustment=[&]() {
+        slider.configureParameter("Tolerance","",1,100,currentTarget==&firstTarget?20:60,false,true,currentTarget);
+    };
+    const int beforeNormalGesture=updates;
+    QTest::mousePress(&slider,Qt::LeftButton,{},QPoint(80,20));
+    QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
+    check(updates==beforeNormalGesture+2 && !slider.adjusting(),"identity refresh interrupted an ordinary gesture");
+    QTest::mousePress(&slider,Qt::LeftButton,{},QPoint(80,20));
+    check(slider.adjusting(),"second tolerance gesture did not begin");
+    currentTarget=&secondTarget;
+    const int beforeDelayedRefresh=updates;
+    QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
+    check(updates==beforeDelayedRefresh && !slider.adjusting() && slider.value()==60,"release before periodic refresh modified the replacement target");
+    qInfo("PASS: native parameter ranges, commits, disabled/deleted controls, brush preservation, slider curves, target identity and pre-dispatch gesture interruption");
 }

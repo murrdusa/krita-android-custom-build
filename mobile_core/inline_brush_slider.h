@@ -20,6 +20,7 @@ public:
         setAttribute(Qt::WA_AcceptTouchEvents);setAttribute(Qt::WA_NoMousePropagation);
     }
     std::function<void(qreal,bool)> onValueChanged;
+    std::function<void()> beforeAdjustment;
     void setRange(qreal low,qreal high) {m_min=low;m_max=qMax(low+0.001,high);setValue(m_value);}
     void setValue(qreal value) {if(m_active)return;m_value=qBound(m_min,value,m_max);update();}
     void setPresentation(const QString &label,const QString &unit,bool cubic) {
@@ -85,9 +86,16 @@ protected:
 private:
     bool duplicate(QMouseEvent *event) {if(m_native.isValid() && m_native.elapsed()<400 && event->source()!=Qt::MouseEventNotSynthesized){event->accept();return true;}return false;}
     void begin(){if(!isEnabled())return;m_initial=m_value;m_active=true;}
-    void cancel(){if(!m_active)return;m_value=m_initial;m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,true);}
+    bool refreshAdjustment(){
+        if(!m_active)return false;
+        const QPointer<MobileInlineBrushSlider> self(this);
+        const auto refresh=beforeAdjustment;
+        if(refresh)refresh();
+        return self && self->m_active && self->isEnabled();
+    }
+    void cancel(){if(!refreshAdjustment())return;m_value=m_initial;m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,true);}
     void adjust(const QPointF &point,bool final) {
-        if(!m_active)return;
+        if(!refreshAdjustment())return;
         const qreal length=qMax(1,(m_orientation==Qt::Vertical?height():width())-12);
         const qreal position=m_orientation==Qt::Vertical?height()-point.y()-6:point.x()-6;
         const qreal fraction=qBound(qreal(0),position/length,qreal(1));
