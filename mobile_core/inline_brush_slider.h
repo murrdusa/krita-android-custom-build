@@ -6,6 +6,7 @@
 #include <QTouchEvent>
 #include <QTabletEvent>
 #include <QElapsedTimer>
+#include <QPointer>
 #include <functional>
 #include <cmath>
 class MobileInlineBrushSlider final : public QWidget {
@@ -24,14 +25,15 @@ public:
     void setPresentation(const QString &label,const QString &unit,bool cubic) {
         m_label=label;m_unit=unit;m_cubic=cubic;setAccessibleName(label);setToolTip(label);update();
     }
-    void configureParameter(const QString &label,const QString &unit,qreal low,qreal high,qreal value,bool cubic,bool enabled) {
+    void configureParameter(const QString &label,const QString &unit,qreal low,qreal high,qreal value,bool cubic,bool enabled,QObject *target=nullptr) {
         // A changed target must not receive movement or release events
         // from a gesture that began with the previous parameter.
         if(m_active) {
-            if(enabled && label==m_label && unit==m_unit && cubic==m_cubic &&
+            if(enabled && m_target==target && label==m_label && unit==m_unit && cubic==m_cubic &&
                qFuzzyCompare(low+1,m_min+1) && qFuzzyCompare(qMax(low+0.001,high)+1,m_max+1))return;
             m_active=false;
         }
+        m_target=target;
         setPresentation(label,unit,cubic);
         setEnabled(enabled);
         setRange(low,high);
@@ -92,6 +94,7 @@ private:
         m_value=m_min+(m_max-m_min)*std::pow(fraction,m_cubic?3.0:1.0);
         if(final)m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,final);
     }
+    QPointer<QObject> m_target;
     QString m_role,m_label,m_unit;
     bool m_cubic=false;
     Qt::Orientation m_orientation;

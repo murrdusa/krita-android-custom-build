@@ -38,5 +38,14 @@ int main(int argc,char **argv) {
     check(!slider.adjusting() && !slider.isEnabled(),"disabled parameter retained active gesture");
     QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
     check(slider.value()==30,"disabled parameter changed after interruption");
-    qInfo("PASS: native parameter ranges, commits, disabled/deleted controls, brush preservation, slider curves and gesture interruption");
+    QObject firstTarget,secondTarget;
+    slider.configureParameter("Tolerance","",1,100,20,false,true,&firstTarget);
+    QTest::mousePress(&slider,Qt::LeftButton,{},QPoint(80,20));
+    check(slider.adjusting(),"first tolerance gesture did not begin");
+    slider.configureParameter("Tolerance","",1,100,60,false,true,&secondTarget);
+    check(!slider.adjusting() && slider.value()==60,"identical parameter metadata concealed a changed target");
+    const int beforeTargetRelease=updates;
+    QTest::mouseRelease(&slider,Qt::LeftButton,{},QPoint(180,20));
+    check(updates==beforeTargetRelease && slider.value()==60,"stale release modified replacement target");
+    qInfo("PASS: native parameter ranges, commits, disabled/deleted controls, brush preservation, slider curves, target identity and gesture interruption");
 }

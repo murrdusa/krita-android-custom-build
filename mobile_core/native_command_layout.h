@@ -226,11 +226,11 @@ public:
         }
     }
     void configureInlineParameter(const QString &role,const QString &label,const QString &unit,
-                                  qreal low,qreal high,qreal value,bool cubic,bool enabled=true) {
+                                  qreal low,qreal high,qreal value,bool cubic,bool enabled=true,QObject *target=nullptr) {
         QVector<QFrame*> frames=m_extra;frames.prepend(m_toolbar);
         const QString name=role==QStringLiteral("size")?QStringLiteral("_mobileInlineSize"):QStringLiteral("_mobileInlineOpacity");
         for(auto *frame:frames)if(auto *slider=frame->findChild<MobileInlineBrushSlider*>(name)) {
-            slider->configureParameter(label,unit,low,high,value,cubic,enabled);
+            slider->configureParameter(label,unit,low,high,value,cubic,enabled,target);
         }
     }
     QList<QPair<QString,QString>> visibleGestureButtons() const

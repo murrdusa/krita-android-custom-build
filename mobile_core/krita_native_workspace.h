@@ -1418,9 +1418,9 @@ public:
             const bool brush=activeToolUsesBrushParameters(role);
             const bool size=role==QStringLiteral("size");MobileToolParameter parameter;
             if(!brush && m_contextToolBar && m_contextToolBar->parameterToolId()==id && m_contextToolBar->inlineParameter(role,parameter))
-                m_toolbarLayout->configureInlineParameter(role,parameter.label,parameter.unit,parameter.low,parameter.high,parameter.value,parameter.cubic);
+                m_toolbarLayout->configureInlineParameter(role,parameter.label,parameter.unit,parameter.low,parameter.high,parameter.value,parameter.cubic,true,parameter.source.data());
             else m_toolbarLayout->configureInlineParameter(role,size?tr("Size"):tr("Opacity"),size?QStringLiteral("px"):QStringLiteral("%"),
-                size?.01:0,size?KisImageConfig(true).maxBrushSize():1,size?provider->size():provider->opacity(),size,brush);
+                size?.01:0,size?KisImageConfig(true).maxBrushSize():1,size?provider->size():provider->opacity(),size,brush,provider);
         }
     }
     void showBrushOpacityPreview(qreal opacity)
