@@ -75,6 +75,11 @@ public:
         return keepAlive && !m_opening && attachCanvas(document);
     }
 
+    bool readyToOpen() const override
+    {
+        return available() && !m_opening && !m_replacing && !m_saving;
+    }
+
     bool openFile(const QString &requestedPath) const override
     {
         const auto keepAlive=sharedFromThis();

@@ -5,7 +5,7 @@
  * No desktop MDI, KisMainWindow, or second import implementation.
  */
 #include "android_document_intents.h"
-#ifdef Q_OS_ANDROID
+#if defined(Q_OS_ANDROID) || defined(KRITA_MOBILE_QT_TEST)
 #include <atomic>
 #include <QCoreApplication>
 #include <QDebug>
@@ -28,14 +28,31 @@ QSharedPointer<MobileDocumentHostPort> s_documentHost;
 quint64 s_attachmentGeneration=0;
 QStringList s_pending;
 bool s_opening=false;
+bool s_retryScheduled=false;
+
+int drain();
+void retryWhenReady()
+{
+    if(s_retryScheduled || !s_window || !s_documentHost || s_pending.isEmpty())return;
+    auto *app=QCoreApplication::instance();
+    if(!app)return;
+    s_retryScheduled=true;
+    QTimer::singleShot(250,app,[]() {
+        s_retryScheduled=false;
+        drain();
+    });
+}
 
 int drain()
 {
-    if(!s_window || !s_documentHost || !s_documentHost->available() ||
-       s_opening)return 0;
+    if(!s_window || !s_documentHost || s_opening)return 0;
     const QScopedValueRollback<bool> opening(s_opening,true);
     int opened=0;
     while(s_window && s_documentHost && !s_pending.isEmpty()) {
+        if(!s_documentHost->readyToOpen()) {
+            retryWhenReady();
+            break;
+        }
         const QString path=s_pending.takeFirst();
         // Opening a document can synchronously close its old Android
         // window. Retain this host until its own openFile() returns.

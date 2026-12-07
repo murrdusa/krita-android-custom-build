@@ -17,6 +17,8 @@ class MobileDocumentHostPort
 public:
     virtual ~MobileDocumentHostPort() = default;
     virtual bool available() const = 0;
+    // External file requests must wait for active document transactions.
+    virtual bool readyToOpen() const {return available();}
     // Return true only when Krita has accepted the document and its
     // native view. A false return must leave no retained view/ownership:
     // the document service then removes the registered KisDocument.
