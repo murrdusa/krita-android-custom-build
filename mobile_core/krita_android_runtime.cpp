@@ -191,16 +191,20 @@ MobileKritaAndroidRuntime::Result MobileKritaAndroidRuntime::launch(
             opengl!=QStringLiteral("TRY_OPENGL"))
         cfg.setCanvasState("OPENGL_FAILED");
 
+    qInfo() << "Mobile Studio: initializing application globals";
     app.initializeGlobals(args);
     app.initializeAndroidScaling(cfg);
     applyStudioWidgetColors(app);
     app.installEventFilter(new StudioTextInput(&app));
     app.addResourceTypes();
+    qInfo() << "Mobile Studio: loading engine plugins";
     app.loadPlugins();
+    qInfo() << "Mobile Studio: registering resources";
     if(!app.registerResources()) {
         qCritical() << "Mobile Studio: resource registration failed";
         return Result::Failed;
     }
+    qInfo() << "Mobile Studio: resources registered";
     // The document factory is an engine service, not a desktop window.
     KisPart::instance();
 
@@ -247,6 +251,7 @@ MobileKritaAndroidRuntime::Result MobileKritaAndroidRuntime::launch(
 
     // Complete Krita's donation/loading state. The native Android
     // launch splash remains visible until the Studio window is ready.
+    qInfo() << "Mobile Studio: creating independent drawing host";
     app.hideSplashScreen();
     if(!MobileKritaApplicationEntry::start())
         return Result::Failed;
