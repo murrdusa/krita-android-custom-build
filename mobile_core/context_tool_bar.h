@@ -1092,6 +1092,8 @@ private:
                        m_nativeTool!=invokedTool.data() || !optionAvailable(native))return;
                     const int row=data.first().toInt();
                     if(row<0 || row>=native->count() || native->itemText(row)!=data.at(1).toString())return;
+                    if(!native->model()->index(row,native->modelColumn(),
+                        native->rootModelIndex()).flags().testFlag(Qt::ItemIsEnabled))return;
                     if(invokedTool->property("mobilePerspectivePlacement").toBool())
                         QMetaObject::invokeMethod(invokedTool.data(),"mobileToggleThreePointPlacement");
                     if(!native)return;
