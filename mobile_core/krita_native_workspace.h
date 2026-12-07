@@ -2598,9 +2598,12 @@ private:
                 "color:#f1f2f5;border:1px solid #818894;border-radius:9px;"
                 "font-size:12px;padding:1px 4px;}"));
             connect(m_selectionDismiss,&QToolButton::clicked,this,[this]() {
+                const QPointer<MobileKritaNativeWorkspace> alive(this);
                 if(auto *action=m_engine.action("deselect");
                    action && action->isEnabled())action->trigger();
-                QTimer::singleShot(0,this,[this]() {syncSelectionDismissButton();});
+                if(alive)QTimer::singleShot(0,alive.data(),[alive]() {
+                    if(alive)alive->syncSelectionDismissButton();
+                });
             });
         }
         if(!m_selectionDismiss->isVisible()) {

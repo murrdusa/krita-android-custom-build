@@ -706,8 +706,12 @@ private:
                     const int index=value.toInt();
                     if(index<0 || index>=images.size())return;
                     auto *selection=refs->shapeManager()->selection();
-                    selection->deselectAll();
-                    selection->select(images.at(index));
+                    const QPointer<MobileContextToolBar> self(this);
+                selection->deselectAll();
+                if(!self || generation!=self->m_generation || layer()!=refs ||
+                   refs->referenceImages()!=images)return;
+                    refs->shapeManager()->selection()->select(images.at(index));
+                if(!self || generation!=self->m_generation)return;
                     refreshControls();
                 });
         });
