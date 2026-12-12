@@ -4,7 +4,7 @@ The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and sou
 
 ## December 11 — duplicate Android file delivery
 
-- Reproduced duplicate native opens when Android delivers the same file during an active import. The intent queue now suppresses that in-flight duplicate while permitting intentional reopening once import completes. The production-queue regression failed before the fix and passes afterward. Added gallery coverage confirming extremely narrow thumbnails remain visible and cacheable; no thumbnail production change was needed. All 19 host regression executables passed (fingerprint 791e2aea938efbf4ca1febd8c88c4b66a34bd548f512528892d52b71bd348996). Exact Android build pending; no phone installation or device verification performed.
+- Reproduced duplicate native opens when Android delivers the same file during an active import. The intent queue now suppresses that in-flight duplicate while permitting intentional reopening once import completes. The production-queue regression failed before the fix and passes afterward. Added gallery coverage confirming extremely narrow thumbnails remain visible and cacheable; no thumbnail production change was needed. All 19 host regression executables passed (fingerprint 791e2aea938efbf4ca1febd8c88c4b66a34bd548f512528892d52b71bd348996). Exact PC Android build 365cf255bdda05858088ab9fbe2a402555b3e112 succeeded in 212.1 seconds. No phone installation or device verification performed.
 
 ## December 6 — layer verification, startup diagnostics and tool safety
 
