@@ -29,6 +29,7 @@ QSharedPointer<MobileDocumentHostPort> s_documentHost;
 // has attached. Only the latest registration may clear global host state.
 quint64 s_attachmentGeneration=0;
 QStringList s_pending;
+QString s_inFlight;
 bool s_opening=false;
 bool s_retryScheduled=false;
 
@@ -60,6 +61,7 @@ int drain()
         // window. Retain this host until its own openFile() returns.
         const QPointer<QWidget> originalWindow=s_window;
         const QSharedPointer<MobileDocumentHostPort> host=s_documentHost;
+        const QScopedValueRollback<QString> inFlight(s_inFlight,path);
         const bool success=host->openFile(path);
         if(success) {
             ++opened;
@@ -108,6 +110,10 @@ bool MobileAndroidDocumentIntents::enqueue(const QString &input)
     }
     const QUrl url(raw);
     const QString path=url.isLocalFile()?url.toLocalFile():raw;
+    // Android can repeat an intent while native import is processing
+    // events. Suppress only that in-flight delivery, not a later user
+    // request to reopen the same file after the import has finished.
+    if(path==s_inFlight)return true;
     if(!s_pending.contains(path))
         s_pending.append(path);
     if(s_window && s_documentHost) {

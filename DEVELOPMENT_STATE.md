@@ -2,6 +2,10 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 11 — duplicate Android file delivery
+
+- Reproduced duplicate native opens when Android delivers the same file during an active import. The intent queue now suppresses that in-flight duplicate while permitting intentional reopening once import completes. The production-queue regression failed before the fix and passes afterward. Added gallery coverage confirming extremely narrow thumbnails remain visible and cacheable; no thumbnail production change was needed. All 19 host regression executables passed (fingerprint 791e2aea938efbf4ca1febd8c88c4b66a34bd548f512528892d52b71bd348996). Exact Android build pending; no phone installation or device verification performed.
+
 ## December 6 — layer verification, startup diagnostics and tool safety
 
 - Fold6 scratch-canvas tests on the earlier 00a33b1 build verified layer creation, independent strokes, locking, visibility, alpha lock, clipping, opacity, duplication, confirmed deletion, move down/undo, transparency masks, grouping, child visibility and group collapse/expand. Group undo restored both original strokes and hierarchy. Drag reorder remains unverified because the available bridge gesture did not reproduce hold-then-drag.

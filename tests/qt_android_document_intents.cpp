@@ -9,6 +9,7 @@
 class FakeIntentHost final : public MobileDocumentHostPort {
 public:
     bool busy=false;
+    mutable bool repeatDuringOpen=false;
     mutable QStringList attempts;
     bool available() const override {return true;}
     bool readyToOpen() const override {return !busy;}
@@ -16,6 +17,10 @@ public:
     bool save(KisDocument *,bool) const override {return false;}
     bool openFile(const QString &path) const override {
         attempts.append(path);
+        if(repeatDuringOpen) {
+            repeatDuringOpen=false;
+            MobileAndroidDocumentIntents::enqueue(path);
+        }
         return path!=QStringLiteral("invalid.kra");
     }
 };
@@ -64,5 +69,13 @@ int main(int argc,char **argv)
     if(Intents::attachAndOpen(&replacement,newHost)!=1)return 7;
     settle(350);
     if(host->attempts!=expected || newHost->attempts!=QStringList{QStringLiteral("replacement.kra")})return 8;
+    newHost->repeatDuringOpen=true;
+    Intents::enqueue(QStringLiteral("duplicate.kra"));
+    settle(50);
+    if(newHost->attempts.count(QStringLiteral("duplicate.kra"))!=1)return 11;
+    // The same file can still be deliberately reopened after completion.
+    Intents::enqueue(QStringLiteral("duplicate.kra"));
+    settle(50);
+    if(newHost->attempts.count(QStringLiteral("duplicate.kra"))!=2)return 12;
     return 0;
 }

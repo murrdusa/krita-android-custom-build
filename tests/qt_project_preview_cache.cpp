@@ -24,6 +24,21 @@ int main(int argc,char **argv)
         emptyRoot.load(QStringLiteral("drawing.kra"),1).isNull();
     if(!QDir::setCurrent(originalCwd) || !emptyRootSafe)return 48;
     const MobileProjectPreviewCache cache(directory.path());
+    // Extreme aspect ratios must still produce a visible, cacheable
+    // preview rather than rounding the narrow dimension to zero.
+    for(const QSize &size:{QSize(8192,1),QSize(1,8192)}) {
+        QImage strip(size,QImage::Format_RGB32);
+        strip.fill(Qt::darkRed);
+        const QSize expected=size.width()>size.height()?QSize(124,1):QSize(1,124);
+        const QImage thumbnail=MobileProjectPreviewCache::boundedThumbnail(strip);
+        if(thumbnail.size()!=expected ||
+           thumbnail.pixelColor(0,0)!=QColor(Qt::darkRed))return 55;
+        const QString stripSource=QStringLiteral("strip-%1.kra").arg(size.width());
+        cache.store(stripSource,1,strip);
+        const QImage restored=cache.load(stripSource,1);
+        if(restored.size()!=expected ||
+           restored.pixelColor(0,0)!=QColor(Qt::darkRed))return 56;
+    }
     // KRA embedded previews and direct PNG/JPEG gallery sources share
     // one dimension policy, limiting full-size allocations when an
     // image plugin ignores QImageReader's requested scaled decode.
