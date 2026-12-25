@@ -2,6 +2,12 @@
 
 The [feature baseline](FEATURE-BASELINE.md) records user-facing behavior and source paths to preserve across sessions. Continue from latest GitHub `main`, preserving subsequent fixes rather than restoring the older baseline tag wholesale.
 
+## December 25 — consistent layer popups
+
+- Layer and mask options now use the shared anchored menu page beside the stable Layers rail, including same-opener dismissal, outside-tap cancellation and screen-resize fitting. The action grid uses two columns for narrow windows. More, Select opaque, Add mask and blending-mode choices also stay anchored; native layer commands and target validation remain unchanged.
+- Added a Qt regression that extracts the production layer sheet and substitutes only native node metadata. It covers layer/mask controls at 240/320/540px, resizing while open, opacity acceptance, outside/same-opener cancellation and wrapped anchored action choices. All 20 host Qt executables passed on the PC, including the new regression. No Android compilation or phone verification for this change yet.
+- Build host is stopped (scheduled task Ready, watcher last completed ede045f). Docker Desktop's engine returned HTTP 500 and its WSL CLI bridge is missing. Automatic approval review rejected restarting the existing scheduled watcher because it could trigger builds/publication; no restart or substitute build was performed. Ask for approval before resuming it. APK-UPLOAD-REQUEST.md currently sets AUTO_UPLOAD_SUCCESSFUL_BUILDS=0; retain that pause.
+
 ## December 11 — duplicate Android file delivery
 
 - Reproduced duplicate native opens when Android delivers the same file during an active import. The intent queue now suppresses that in-flight duplicate while permitting intentional reopening once import completes. The production-queue regression failed before the fix and passes afterward. Added gallery coverage confirming extremely narrow thumbnails remain visible and cacheable; no thumbnail production change was needed. All 19 host regression executables passed (fingerprint 791e2aea938efbf4ca1febd8c88c4b66a34bd548f512528892d52b71bd348996). Exact PC Android build 365cf255bdda05858088ab9fbe2a402555b3e112 succeeded in 212.1 seconds. No phone installation or device verification performed.

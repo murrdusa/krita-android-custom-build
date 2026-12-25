@@ -911,6 +911,9 @@ private:
         auto *view=m_engine.manager();
         const KisImageSP originalImage=view?view->image().toStrongRef():KisImageSP();
         if(!m || !inImage(node,originalImage) || !item)return;
+        // Use the stable rail as the anchor: native refreshes can replace
+        // thumbnail widgets while an options page is open.
+        if(MobileTransientPanel::closeForAnchor(window(),this))return;
         // Action definitions live only for this invocation. Do not
         // QObject-parent a stack QMenu to a panel that can be destroyed
         // while the nested layer sheet is open.
@@ -991,8 +994,6 @@ private:
         MobileTouchScroll::configure(scrollArea);
         auto *body=new QWidget(scrollArea);
         body->setObjectName(QStringLiteral("mobileLayerOptionsBody"));
-        body->setStyleSheet(QStringLiteral(
-            "QWidget#mobileLayerOptionsBody{background:#252529;}"));
         auto *sheetLayout=new QVBoxLayout(body);
         scrollArea->setWidget(body);
         outer->addWidget(scrollArea);
@@ -1050,7 +1051,7 @@ private:
             auto *button=makeButton(buttons[i].first,buttons[i].second);
             if(buttons[i].first==alphaLock && alphaLock->isChecked())
                 button->setStyleSheet(QStringLiteral("background:#365c78;"));
-            grid->addWidget(button,i/3,i%3);
+            grid->addWidget(button,i/2,i%2);
         }
         sheetLayout->addLayout(grid);
         if(inheritAlpha->isEnabled()) {
@@ -1077,13 +1078,13 @@ private:
         sheet.setMaximumSize(qMax(1,window()->width()-12),
                              qMax(1,window()->height()-12));
         const QPointer<KritaMobileLayersPanel> alive(this);
-        const int result=sheet.exec();
+        const int result=MobileMenuPage::exec(sheet,{window(),this,{},{}},QSize(360,420));
         if(!alive || result==QDialog::Rejected || !validTarget())return;
         if(opacitySlider->value()!=initialOpacity)
             m->setNodeOpacity(node,(opacitySlider->value()*255+50)/100);
-        if(result==2)chosen=mobilePickAction(window(),menu);
-        else if(chosen==select->menuAction())chosen=mobilePickAction(window(),*select);
-        else if(chosen==mask->menuAction())chosen=mobilePickAction(window(),*mask);
+        if(result==2)chosen=mobilePickAction(window(),menu,this);
+        else if(chosen==select->menuAction())chosen=mobilePickAction(window(),*select,this);
+        else if(chosen==mask->menuAction())chosen=mobilePickAction(window(),*mask,this);
         if(!alive || !chosen || !validTarget())return;
         if(chosen==visibility || chosen==lock) {
             if(chosen==visibility)
@@ -1209,7 +1210,7 @@ private:
                 dialog.accept();
             });
             dialog.resize(qMin(360,window()->width()),qMin(540,window()->height()));
-            if(dialog.exec()!=QDialog::Accepted || !alive || !validTarget() ||
+            if(MobileMenuPage::exec(dialog,{window(),this,{},{}},QSize(320,440))!=QDialog::Accepted || !alive || !validTarget() ||
                m_reorderPending || node->colorSpace()!=colorSpace)return;
             if(const KoCompositeOp *mode=colorSpace->compositeOp(selected))
                 m->setNodeCompositeOp(node,mode);

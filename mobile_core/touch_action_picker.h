@@ -11,8 +11,9 @@
 #include <QSettings>
 
 #include "touch_scroll.h"
+#include "menu_page.h"
 
-inline QAction *mobilePickAction(QWidget *parent,const QMenu &menu)
+inline QAction *mobilePickAction(QWidget *parent,const QMenu &menu,QWidget *anchor=nullptr)
 {
     if(!parent)return nullptr;
     const QPointer<QWidget> host(parent);
@@ -40,6 +41,7 @@ inline QAction *mobilePickAction(QWidget *parent,const QMenu &menu)
     }
     if(actions.isEmpty())return nullptr;
     layout->addWidget(list,1);
+    new MobileMenuContent::ActionRows(list);
     auto *close=new QPushButton(QObject::tr("Cancel"),dialog.data());
     QObject::connect(close,&QPushButton::clicked,dialog.data(),&QDialog::reject);
     layout->addWidget(close);
@@ -55,16 +57,17 @@ inline QAction *mobilePickAction(QWidget *parent,const QMenu &menu)
     dialog->setMaximumSize((area-QSize(24,24)).expandedTo(QSize(1,1)));
     // styleMenuDialog sizes the content asynchronously. Recenter after
     // that resize so a long list cannot grow past the host's bottom edge.
-    QTimer::singleShot(0,dialog.data(),[dialog,host]() {
+    if(!anchor)QTimer::singleShot(0,dialog.data(),[dialog,host]() {
         if(!dialog || !host)return;
         auto *window=host->window();
         const QRect bounds(window->mapToGlobal(QPoint(0,0)),window->size());
         dialog->move(bounds.center()-QPoint(dialog->width()/2,dialog->height()/2));
     });
-    const int result=dialog->exec();
+    const QPointer<QWidget> opener(anchor);
+    const int result=anchor?MobileMenuPage::exec(*dialog,{host,opener,{},{}},QSize(320,440)):dialog->exec();
     if(!dialog || !host || result!=QDialog::Accepted ||
        !selected || !selected->isEnabled())return nullptr;
-    if(auto *submenu=selected->menu())return mobilePickAction(host.data(),*submenu);
+    if(auto *submenu=selected->menu())return mobilePickAction(host.data(),*submenu,opener);
     return selected.data();
 }
 
