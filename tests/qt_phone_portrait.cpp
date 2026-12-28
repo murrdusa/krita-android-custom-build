@@ -114,10 +114,11 @@ int main(int argc,char **argv){
   QMenu preferences(&host);preferences.setObjectName("mobileSettingsGroup");preferences.addAction("Settings");preferences.addAction("Keyboard shortcuts");auto *presets=preferences.addAction("Settings presets");presets->setObjectName("mobileSettingsPresets");
   QMenu drawing("Drawing",&host),selection("Selection",&host),view("Canvas View",&host);QAction commands("All Krita Commands",&host);
   for(auto *action:{drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands})action->setProperty("mobileToolsTab",true);
-  auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,{{"paint",&paint},{"tools",&toolList},{"krita/test-extra",&nativeExtra}},{"paint","tools"},{preferences.menuAction(),drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands});
+  QAction save("Save project",&host),exportCopy("Export…",&host),versions("Version history",&host);
+  auto *layout=MobileNativeCommandLayout::install(&host,&home,icon,{{"paint",&paint},{"tools",&toolList},{"krita/test-extra",&nativeExtra},{"save",&save},{"export",&exportCopy},{"versions",&versions}},{"paint","tools"},{preferences.menuAction(),drawing.menuAction(),selection.menuAction(),view.menuAction(),&commands});
   QAction gallery("Home",&host);layout->setHomeAction(&gallery);host.show();QTest::qWait(80);
   auto *main=canvas->findChild<QMenu*>("_mobileNativeSettingsMenu");auto *tools=main->findChild<QMenu*>("_mobileNativeToolsMenu");
-  check(main->actions()[0]==&gallery && main->actions()[1]->text()=="Settings","navigation not integrated into Main menu");
+  check(main->actions()[0]==&gallery && main->actions()[1]==&save && main->actions()[2]==&exportCopy && main->actions()[3]==&versions && main->actions()[4]->text()=="Settings","project Save/Export/history are not beside Home in Main menu");
   QStringList names;for(auto *action:tools->actions())names.append(action->text());
   check(names==QStringList({"Drawing commands","Drawing","Selection","Canvas View","All Krita Commands"}),"Tools menu grouping contains duplicate tools or misplaced settings");
   names.clear();for(auto *action:main->actions())names.append(action->text());

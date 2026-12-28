@@ -139,9 +139,9 @@ public:
         auto *homeAction=makeAction("Home");
         auto *undoAction=makeAction("Undo");
         auto *redoAction=makeAction("Redo");
-        auto *saveAction=makeAction("Save");
-        auto *saveAsAction=makeAction("Save As");
-        auto *exportAction=makeAction("Export Copy…");
+        auto *saveAction=makeAction("Save project");
+        auto *saveAsAction=makeAction("Save project as…");
+        auto *exportAction=makeAction("Export…");
         auto *versionsAction=makeAction("Saved versions…");
         auto *closeAction=makeAction("Close view");
         auto *previousCanvasAction=makeAction("Previous Canvas");

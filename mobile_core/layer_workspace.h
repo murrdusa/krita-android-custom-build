@@ -582,8 +582,21 @@ public:
         if(!isVisible() || m_deleteImage || m_reorderPending || m_clipBusy ||
            m_clipPropertyPending || m_mouseNode ||
            !m_touches.isEmpty())return;
-        if(engineSignature()!=m_signature) {
-            reload();
+        const QString signature=engineSignature();
+        if(signature!=m_signature) {
+            auto *nodes=manager();
+            const KisNodeSP active=nodes?nodes->activeNode():KisNodeSP();
+            if(!allowsMultiple() && nodes && m_nodes.contains(active) &&
+               nodes->selectedNodes()==KisNodeList{active} &&
+               engineSignature(false)==m_structureSignature) {
+                // A plain layer selection changes highlights, not hierarchy
+                // or thumbnails. Retain the row widgets and scroll position.
+                for(int i=0;i<m_nodes.size();++i)
+                    if(m_nodes.at(i)==m_active || m_nodes.at(i)==active)m_thumbnailReady[i]=false;
+                m_active=active;m_selected=KisNodeList{active};
+                updateRows();m_signature=signature;
+                updateVisibleLayerThumbnails();
+            } else reload();
         } else {
             // Painting changes a layer's projection without changing the
             // structural signature. Refresh the active preview at a bounded
@@ -636,6 +649,7 @@ protected:
             m_active.clear();
             m_suppressedClickNode.clear();
             m_signature.clear();
+            m_structureSignature.clear();
         }
         QFrame::hideEvent(event);
     }
@@ -1309,7 +1323,7 @@ private:
         }
         reload();
     }
-    QString engineSignature() const
+    QString engineSignature(bool includeSelection=true) const
     {
         auto *view=m_engine.manager();
         if(!view || !manager())return QStringLiteral("no-view");
@@ -1343,6 +1357,7 @@ private:
             }
         };
         inspect(image->root(),0);
+        if(!includeSelection)return key;
         const auto selected=manager()->selectedNodes();
         for(const KisNodeSP &n:selected)
             if(n)key+=n->uuid().toString();
@@ -3316,6 +3331,7 @@ private:
             m_clipBases.clear();
             m_selected.clear();
             m_signature=engineSignature();
+            m_structureSignature=engineSignature(false);
             m_active.clear();
             updateLayerName();
             return;
@@ -3450,6 +3466,7 @@ private:
         updateRows();
         railScrollBar()->setValue(scroll);
         m_signature=engineSignature();
+        m_structureSignature=engineSignature(false);
         if(onContentHeightChanged)onContentHeightChanged();
         QTimer::singleShot(0,this,[this]() {
             updateVisibleLayerThumbnails();
@@ -3516,7 +3533,7 @@ private:
     QElapsedTimer m_railClock;MobileFlickMotion::Tracker m_railMotion;
     KisNodeSP m_suppressedClickNode;
     qint64 m_suppressedClickUntil=0;
-    QString m_signature;
+    QString m_signature,m_structureSignature;
     bool m_reorderPending=false,m_reloading=false;
     KisImageSP m_deleteImage;
 };

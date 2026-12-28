@@ -205,6 +205,10 @@ public:
         const auto actions=m_toolbarsMenu->actions();
         auto *before=actions.isEmpty()?nullptr:actions.first();
         if(home)m_toolbarsMenu->insertAction(before,home);
+        // Saving the project and exporting a file are distinct, common
+        // operations. Keep both beside Home rather than only in Documents.
+        for(const auto &id:{QStringLiteral("save"),QStringLiteral("export"),QStringLiteral("versions")})
+            if(const auto action=m_commands.value(id))m_toolbarsMenu->insertAction(before,action);
     }
     static QString inlinePreference(){return QStringLiteral("MobileStudio/extendDrawingToolbar");}
     static bool inlineEnabled(){return QSettings().value(inlinePreference(),true).toBool();}

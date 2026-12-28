@@ -882,6 +882,15 @@ int main(int argc,char **argv)
             migratedTreeVersions.first().path==migratedDocVersions.first().path,
             "migrated version must match across tree and document listing");
 
+    const QString oldDirectFolder=QDir(legacyStore).filePath(QString::fromLatin1(
+        QCryptographicHash::hash(docUri.toUtf8(),QCryptographicHash::Sha256).toHex()));
+    require(QDir().mkpath(oldDirectFolder),"create former direct-URI history");
+    const QString directKra=QDir(oldDirectFolder).filePath(QStringLiteral("20261111T000000000-old-direct.kra"));
+    save(directKra,second);save(directKra+QStringLiteral(".sha256"),QCryptographicHash::hash(second,QCryptographicHash::Sha256).toHex());
+    const auto localHistory=MobileSavedVersionArchive::list(sharedIdentity,legacyStore);
+    require(localHistory.size()==2 && !QDir(oldDirectFolder).exists(),
+            "opening a filesystem project lost its former direct-provider history");
+
     // Legacy and canonical folders may already contain different KRA
     // snapshots bearing exactly the same filename after interrupted
     // migrations. Both must survive with their own checksum sidecars.

@@ -273,14 +273,14 @@ public:
 
         auto *fileRow=new QHBoxLayout;
         auto *create=new QPushButton(i18n("New Canvas"),this);
-        auto *browse=new QPushButton(i18n("Browse Files"),this);
+        auto *browse=new QPushButton(i18n("Open file"),this);
         fileRow->addWidget(create);
         fileRow->addWidget(browse);
         layout->addLayout(fileRow);
 
         auto *tabs=new QHBoxLayout;
-        m_recent=new QPushButton(i18n("Recent"),this);
-        m_library=new QPushButton(i18n("All Projects"),this);
+        m_recent=new QPushButton(i18n("Projects"),this);
+        m_library=new QPushButton(i18n("Files"),this);
         for(QPushButton *button:{m_recent,m_library}) {
             button->setCheckable(true);
             tabs->addWidget(button);
@@ -659,7 +659,7 @@ private:
         QPointer<QMessageBox> confirm(new QMessageBox(
             QMessageBox::Question,i18n("Search for projects?"),
             i18n("Allow Android file access to find Krita projects in shared storage. "
-                 "You can also open individual documents with Browse Files."),
+                 "You can also open individual documents with Open file."),
             QMessageBox::Yes|QMessageBox::No,this));
         confirm->setDefaultButton(QMessageBox::Yes);
         const int decision=confirm->exec();
@@ -748,7 +748,7 @@ private:
                         else {
                             QPointer<QMessageBox> warning(new QMessageBox(
                                 QMessageBox::Warning,i18n("Drawing not opened"),
-                                i18n("Could not open this drawing. Browse Files can renew Android file access."),
+                                i18n("Could not open this drawing. Open file can renew Android file access."),
                                 QMessageBox::Ok,home.data()));
                             warning->exec();
                             delete warning.data();
@@ -920,7 +920,7 @@ private:
             QPointer<QMessageBox> notice(new QMessageBox(
                 QMessageBox::Warning,i18n("Could not delete drawing"),
                 i18n("Android or the file provider did not allow deletion. "
-                     "Try reopening it with Browse Files, or delete it in Android Files."),
+                     "Try reopening it with Open file, or delete it in Android Files."),
                 QMessageBox::Ok,this));
             notice->exec();
             delete notice.data();
@@ -1204,7 +1204,7 @@ private:
             addProject({project.absoluteFilePath(),project.completeBaseName(),
                         project.lastModified().toMSecsSinceEpoch(),{}});
         if(mode==Recent) {
-            m_message->setText(i18n("Recently opened drawings"));
+            m_message->setText(i18n("Saved projects and unfinished drawings"));
             QHash<QString,MobileProjectIndexEntry> indexed;
             for(const auto &entry:MobileProjectIndex::load())
                 indexed.insert(projectKey(entry.path),entry);
@@ -1213,7 +1213,7 @@ private:
                 if(it->m_url.isEmpty())continue;
                 const QString path=it->m_url.isLocalFile()?
                     it->m_url.toLocalFile():it->m_url.toString();
-                if(MobileDraftRecovery::isDraft(path))continue;
+                if(MobileDraftRecovery::isDraft(path) || !isIndexedProject(path))continue;
                 const auto known=indexed.value(projectKey(path));
                 const QString name=!known.title.isEmpty()?known.title:
                     it->m_displayName.isEmpty()?QFileInfo(path).fileName():it->m_displayName;
@@ -1241,7 +1241,7 @@ private:
                     if(it->m_url.isEmpty())continue;
                     const QString p=it->m_url.isLocalFile()?
                         it->m_url.toLocalFile():it->m_url.toString();
-                    if(p.isEmpty() || MobileDraftRecovery::isDraft(p))continue;
+                    if(p.isEmpty() || MobileDraftRecovery::isDraft(p) || !isIndexedProject(p))continue;
                     const auto *known=m_projectItems.value(projectKey(p));
                     const QString name=known?known->data(Qt::UserRole+3).toString():
                         it->m_displayName.isEmpty()?QFileInfo(p).fileName():it->m_displayName;
@@ -1274,7 +1274,7 @@ private:
                 m_message->setText(!complete && count>0?
                     i18n("%1 indexed projects. Tap Refresh to finish searching shared storage.",count):
                     count==0?
-                    i18n("No indexed projects. Tap Refresh or use Browse Files."):
+                    i18n("No indexed projects. Tap Refresh or use Open file."):
                     i18np("%1 indexed project", "%1 indexed projects",count));
                 // New recent entries are remembered immediately rather than
                 // waiting for a full scan to finish.
@@ -1282,7 +1282,7 @@ private:
             }
         }
         if(mode!=AllProjects && m_list->count()==0) {
-            auto *empty=new QListWidgetItem(i18n("No recent Krita drawings"),m_list);
+            auto *empty=new QListWidgetItem(i18n("No projects yet. Create a canvas or open a file."),m_list);
             empty->setFlags(Qt::NoItemFlags);
         }
         if(mode==AllProjects)sortProjects();
@@ -1631,13 +1631,13 @@ private:
         if(limitReached || m_displayLimitReached) {
             m_message->setText(i18n(
                 "%1 indexed projects. Storage scan reached its safety limit; "
-                "use Browse Files to open any missing projects.",count));
+                "use Open file to open any missing projects.",count));
         } else if(truncated) {
             m_message->setText(
                 i18n("%1 indexed projects. Tap Refresh to finish searching shared storage.",count));
         } else {
             m_message->setText(count==0?
-                i18n("No projects found. Try Browse Files."):
+                i18n("No projects found. Try Open file."):
                 i18np("%1 project found", "%1 projects found",count));
         }
         QSettings settings;

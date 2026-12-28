@@ -50,6 +50,7 @@ inputs=(
     "$repo/tests/qt_saved_version_archive.cpp"
     "$repo/tests/run_color_picker_regression.py"
     "$repo/tests/run_layer_options_regression.py"
+    "$repo/tests/run_layer_refresh_regression.py"
     "$repo/mobile_core/color_workspace.h"
     "$repo/mobile_core/hue_wheel.h"
     "$repo/mobile_core/lighting_sphere.h"
@@ -104,6 +105,7 @@ for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback 
 done
 python3 "$repo/tests/run_color_picker_regression.py"
 python3 "$repo/tests/run_layer_options_regression.py"
+python3 "$repo/tests/run_layer_refresh_regression.py"
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (23 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS (24 executables; exact source fingerprint $fingerprint)"
