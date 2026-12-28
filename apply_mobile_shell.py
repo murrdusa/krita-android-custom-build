@@ -2364,6 +2364,19 @@ install(FILES org.kde.krita.desktop''',
         if (activity != null) activity.runOnUiThread(activity::scheduleStudioFullscreen);
     }
 
+    public static void studioNativeUiReady() {
+        MainActivity activity = tabletPermissionActivity;
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            // The first onResume can precede native Qt initialization.
+            // Replay only a genuinely focused foreground Activity after the
+            // drawing host exists; never activate a background window.
+            if (!activity.isFinishing() && !activity.isDestroyed() && activity.hasWindowFocus()) {
+                org.qtproject.qt5.android.QtNative.setApplicationState(4); // Qt::ApplicationActive
+            }
+        });
+    }
+
     @Override
     public void onConfigurationChanged(android.content.res.Configuration configuration) {
         super.onConfigurationChanged(configuration);
