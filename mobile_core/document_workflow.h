@@ -66,7 +66,7 @@ public:
             // Krita's pinned Android Qt bridge returns native-pixel geometry.
             // QWidget layouts use device-independent window coordinates.
             const QRect keyboard=MobileMenuContent::logicalKeyboardRect(
-                input->keyboardRectangle(),formHost->devicePixelRatioF(),offset);
+                input->keyboardRectangle(),formHost->devicePixelRatioF(),offset,formHost->window()->size());
             return MobileMenuContent::fitAboveKeyboard(requested,formHost->rect(),keyboard);
         };
         QObject::connect(QGuiApplication::inputMethod(),&QInputMethod::visibleChanged,

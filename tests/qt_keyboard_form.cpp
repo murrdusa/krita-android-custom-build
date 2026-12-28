@@ -27,6 +27,9 @@ int main(int argc,char **argv){
     check(scaled.top()==453 && scaled.width()==696 && scaled.bottom()>=809,"Fold density conversion left keyboard in physical pixels");
     const QRect offset=MobileMenuContent::logicalKeyboardRect({0,600,720,1000},2,{0,50});
     check(offset.top()==250 && offset.width()==360,"nested form host offset was ignored");
+    const QRect freeform=MobileMenuContent::logicalKeyboardRect({100,926,900,509},qreal(8)/3,{},QSize(338,606));
+    check(freeform.left()==0 && freeform.top()==347 && freeform.bottom()==605,"Android freeform screen/window coordinates were mixed");
+    check(MobileMenuContent::fitAboveKeyboard({8,8,322,590},{0,0,338,606},freeform).bottom()<347,"freeform IME covered actions");
     keyboard=scaled;panel->reposition();QTest::qWait(30);
     check(panel->geometry().bottom()<scaled.top() && panel->rect().contains(actions->geometry()),"real Fold keyboard scale covered actions");
     for(const QSize size:{QSize(696,810),QSize(360,800),QSize(280,640),QSize(928,600),QSize(696,810)}){

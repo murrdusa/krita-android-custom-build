@@ -36,10 +36,19 @@ protected:
     }
 };
 namespace MobileMenuContent {
-inline QRect logicalKeyboardRect(const QRectF &native,qreal pixelRatio,const QPoint &hostOffset={}) {
+inline QRect logicalKeyboardRect(const QRectF &native,qreal pixelRatio,const QPoint &hostOffset={},const QSize &windowSize={}) {
     const qreal scale=pixelRatio>0?pixelRatio:1;
-    return QRectF(native.x()/scale,native.y()/scale,native.width()/scale,native.height()/scale)
+    QRect result=QRectF(native.x()/scale,native.y()/scale,native.width()/scale,native.height()/scale)
         .translated(-hostOffset).toAlignedRect();
+    // The pinned Android bridge mixes screen X/display height with window Y
+    // in freeform mode. A docked IME spans the window: retain its local top
+    // edge and normalize the other edges to that window, not the display.
+    if(!result.isEmpty() && windowSize.isValid() && result.width()*10>=windowSize.width()*9) {
+        result.setLeft(-hostOffset.x());
+        result.setRight(windowSize.width()-hostOffset.x()-1);
+        result.setBottom(windowSize.height()-hostOffset.y()-1);
+    }
+    return result;
 }
 
 // Keep a form's fixed actions above a docked keyboard. Floating keyboards
