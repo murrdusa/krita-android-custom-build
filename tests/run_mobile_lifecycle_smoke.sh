@@ -39,6 +39,7 @@ inputs=(
     "$repo/tests/qt_active_tool_parameters.cpp"
     "$repo/tests/qt_precise_drawing_controls.cpp"
     "$repo/tests/qt_project_library.cpp"
+    "$repo/tests/qt_project_file_operations.cpp"
     "$repo/tests/qt_native_document_path_policy.cpp"
     "$repo/tests/qt_perspective_placement.cpp"
     "$repo/tests/mobile_layer_identity_regression.cpp"
@@ -51,6 +52,7 @@ inputs=(
     "$repo/tests/run_color_picker_regression.py"
     "$repo/tests/run_layer_options_regression.py"
     "$repo/tests/run_layer_refresh_regression.py"
+    "$repo/tests/run_home_file_menu_regression.py"
     "$repo/mobile_core/color_workspace.h"
     "$repo/mobile_core/hue_wheel.h"
     "$repo/mobile_core/lighting_sphere.h"
@@ -89,7 +91,7 @@ fi
 
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_precise_drawing_controls qt_project_library qt_native_document_path_policy qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive qt_perspective_placement mobile_layer_identity_regression qt_android_document_intents qt_studio_text_input; do
+for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_precise_drawing_controls qt_project_library qt_project_file_operations qt_native_document_path_policy qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive qt_perspective_placement mobile_layer_identity_regression qt_android_document_intents qt_studio_text_input; do
     echo "Native Qt lifecycle tests: compiling $name"
     extra_flags=()
     if [[ "$name" == qt_toolbar_startup ]]; then
@@ -106,6 +108,7 @@ done
 python3 "$repo/tests/run_color_picker_regression.py"
 python3 "$repo/tests/run_layer_options_regression.py"
 python3 "$repo/tests/run_layer_refresh_regression.py"
+python3 "$repo/tests/run_home_file_menu_regression.py"
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (24 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS (26 executables; exact source fingerprint $fingerprint)"

@@ -76,6 +76,7 @@
 #include "mobile_draft_recovery.h"
 #include "project_preview_cache.h"
 #include "project_library.h"
+#include "project_file_operations.h"
 #include "saved_version_archive.h"
 
 // ---------------------------------------------------------------------------
@@ -675,7 +676,7 @@ private:
         if(m_restoringVersion)return;
         if(m_projectMenu)m_projectMenu->close();
         QMenu menu(title);
-        enum Action {Open=1,Duplicate,History,Star,Delete,Rename,DiscardRecovery};
+        enum Action {Open=1,Duplicate,History,Star,Delete,Rename,DiscardRecovery,Forget};
         auto *heading=menu.addAction(fontMetrics().elidedText(title,Qt::ElideRight,216));
         heading->setProperty("mobileSectionHeading",true);
         const auto add=[&](const QString &label,Action action) {
@@ -684,17 +685,17 @@ private:
         const QString key=projectKey(path);
         const QString draftProject=draft?MobileDraftRecovery::projectFor(path):QString();
         add(i18n("Open"),Open);
-        if(draft && draftProject.isEmpty())add(i18n("Rename draft…"),Rename);
-        if(!draft && isKra(title))add(i18n("Duplicate"),Duplicate);
+        if(!draft || draftProject.isEmpty())add(i18n("Rename…"),Rename);
+        if(!draft && (isKra(title) || isKra(path)))add(i18n("Duplicate"),Duplicate);
         add(i18n("Version history"),History);
         if(!draft)add(m_starred.contains(key)?i18n("Remove star"):i18n("Star project"),Star);
         const QString recoveryPath=m_latestDrafts.value(key).absoluteFilePath();
         if(!draft && !recoveryPath.isEmpty())add(i18n("Discard recovery draft…"),DiscardRecovery);
         const QPointer<MobileDocumentHome> home(this);
-        if(draft || (!MobileNativeDocumentPathPolicy::isProviderUri(path) &&
-                     !MobileNativeDocumentPathPolicy::isPhotoshopDocumentName(title)) ||
-           MobileNativeDocumentPathPolicy::canModifyOriginal(path,true))
-            add(draft?i18n("Discard draft…"):i18n("Delete…"),Delete);
+        // Missing/revoked provider entries must still offer a removal route.
+        // Capability flags are advisory and cannot decide menu visibility.
+        add(draft?i18n("Discard draft…"):i18n("Delete…"),Delete);
+        if(!draft)add(i18n("Remove from Projects…"),Forget);
         if(!home || !home->isVisible())return;
         const auto generation=m_homeListGeneration;
         m_projectMenu=mobileShowActionList(this,nullptr,menu,this,
@@ -703,7 +704,11 @@ private:
                 const auto *current=m_projectItems.value(key);
                 if(!current || current->data(Qt::UserRole).toString()!=path)return;
                 switch(chosen.toInt()) {
+                case Forget:
+                    removeProjectReference(path,title);
+                    break;
                 case Rename: {
+                    if(!draft){renameProject(path,title);break;}
                     // A modal text prompt processes Android lifecycle events.
                     // The owning gallery may be destroyed before it returns.
                     const QPointer<MobileDocumentHome> home(this);
@@ -867,6 +872,102 @@ private:
         QSettings().setValue(QStringLiteral("MobileStudio/starredProjects"),identities);
     }
 
+    bool projectIsOpen(const QString &path) const
+    {
+        const QString key=projectKey(path);
+        for(const auto &entry:m_engine.openDocuments()) {
+            const QPointer<KisDocument> document=qobject_cast<KisDocument*>(entry.document.data());
+            if(!document)continue;
+            const QString current=document->path();
+            if(!document)continue;
+            const QString draft=document->property("_mobileDraftPath").toString();
+            const QString associated=MobileDraftRecovery::projectFor(draft);
+            if(projectKey(current)==key || (!associated.isEmpty() && projectKey(associated)==key))return true;
+        }
+        return false;
+    }
+
+    void renameProject(const QString &path,const QString &title)
+    {
+        const QPointer<MobileDocumentHome> home(this);
+        if(projectIsOpen(path)) {
+            QPointer<QMessageBox> notice(new QMessageBox(QMessageBox::Information,
+                i18n("Drawing is open"),i18n("Close the drawing before renaming its file."),QMessageBox::Ok,this));
+            notice->exec();delete notice.data();return;
+        }
+        const QString storedName=MobileSavedVersionArchive::projectName(path);
+        if(!home)return;
+        const QString fileTitle=QFileInfo(storedName).suffix().isEmpty()?title:storedName;
+        const auto generation=m_homeListGeneration;
+        QPointer<QInputDialog> prompt(new QInputDialog(this));
+        prompt->setWindowTitle(i18n("Rename file"));
+        prompt->setLabelText(i18n("Name (.%1)",QFileInfo(fileTitle).suffix()));
+        prompt->setInputMode(QInputDialog::TextInput);
+        prompt->setTextValue(QFileInfo(fileTitle).completeBaseName());
+        MobileTouchScroll::styleMenuDialog(*prompt,QSize(360,240));
+        const int result=prompt->exec();
+        const QString requested=prompt?prompt->textValue():QString();
+        delete prompt.data();
+        if(!home || !home->isVisible() || generation!=m_homeListGeneration || result!=QDialog::Accepted)return;
+        const QString name=MobileProjectFileOperations::fileName(fileTitle,requested);
+        if(name==fileTitle)return;
+        if(name.isEmpty() || projectIsOpen(path)) {
+            QPointer<QMessageBox> notice(new QMessageBox(QMessageBox::Warning,i18n("File not renamed"),
+                name.isEmpty()?i18n("Enter a name without slashes or control characters."):
+                    i18n("Close the drawing before renaming its file."),QMessageBox::Ok,this));
+            notice->exec();delete notice.data();return;
+        }
+        const QString renamed=MobileProjectFileOperations::rename(path,fileTitle,requested);
+        if(!home)return;
+        if(renamed.isEmpty()) {
+            QPointer<QMessageBox> notice(new QMessageBox(QMessageBox::Warning,i18n("File not renamed"),
+                i18n("The destination name may already exist, or Android no longer allows access. "
+                     "Use Open file to renew access. The original file has not been replaced."),QMessageBox::Ok,this));
+            notice->exec();delete notice.data();return;
+        }
+        const QString key=projectKey(path),newKey=projectKey(renamed);
+        const bool starred=m_starred.contains(key);
+        forgetProject(path);
+        if(!home)return;
+        if(starred){m_starred.insert(newKey);saveStars();}
+        const QString actualName=MobileNativeDocumentPathPolicy::isProviderUri(renamed)?
+            MobileSavedVersionArchive::projectName(renamed):QFileInfo(renamed).fileName();
+        const QString display=actualName.isEmpty()?name:actualName;
+        const QUrl url=MobileNativeDocumentPathPolicy::recentFileUrl(renamed);
+        if(!home)return;
+        if(!url.isEmpty())KisRecentFilesManager::instance()->add(url);
+        if(!home)return;
+        m_indexWorkers.start([path,renamed,key,newKey,display]() {
+            MobileSavedVersionArchive::adoptHistory(path,renamed);
+            for(const auto &draft:MobileDraftRecovery::list())
+                if(projectKey(MobileDraftRecovery::projectFor(draft.absoluteFilePath()))==key)
+                    MobileDraftRecovery::setProject(draft.absoluteFilePath(),renamed);
+            auto entries=MobileProjectIndex::load();
+            entries.erase(std::remove_if(entries.begin(),entries.end(),[&](const auto &entry){
+                const QString id=projectKey(entry.path);return id==key || id==newKey;
+            }),entries.end());
+            entries.append({renamed,display,MobileSavedVersionArchive::projectModified(renamed),QStringLiteral("renamed")});
+            MobileProjectIndex::save(entries);
+        });
+        addProject({renamed,display,MobileSavedVersionArchive::projectModified(renamed),{}});
+        if(m_mode==AllProjects)sortProjects();
+        m_message->setText(i18n("File renamed."));
+        scheduleThumbnails();
+    }
+
+    void removeProjectReference(const QString &path,const QString &title)
+    {
+        const QPointer<MobileDocumentHome> home(this);
+        QPointer<QMessageBox> confirm(new QMessageBox(QMessageBox::Question,
+            i18n("Remove from Projects?"),i18n("Remove %1 from this gallery? The file and its recovery copies will remain in storage.",title),
+            QMessageBox::Yes|QMessageBox::Cancel,this));
+        confirm->setDefaultButton(QMessageBox::Cancel);
+        const int result=confirm->exec();delete confirm.data();
+        if(result==QMessageBox::Yes && home && home->isVisible()) {
+            forgetProject(path);if(home)m_message->setText(i18n("Removed from Projects."));
+        }
+    }
+
     void deleteProject(const QString &path,const QString &title)
     {
         const QString key=projectKey(path);
@@ -919,20 +1020,33 @@ private:
         if(!removed) {
             QPointer<QMessageBox> notice(new QMessageBox(
                 QMessageBox::Warning,i18n("Could not delete drawing"),
-                i18n("Android or the file provider did not allow deletion. "
-                     "Try reopening it with Open file, or delete it in Android Files."),
-                QMessageBox::Ok,this));
+                i18n("Android could not delete this file. It may have been moved, removed, or become inaccessible. "
+                     "Use Open file to renew access, or remove its entry from Projects."),
+                QMessageBox::Cancel,this));
+            auto *forget=notice->addButton(i18n("Remove from Projects"),QMessageBox::ActionRole);
             notice->exec();
+            const bool removeReference=notice && notice->clickedButton()==forget;
             delete notice.data();
+            if(home && removeReference)forgetProject(path);
             return;
         }
+        forgetProject(path);
+        if(home)m_message->setText(i18n("Drawing deleted."));
+    }
+
+    void forgetProject(const QString &path)
+    {
+        const QString key=projectKey(path);
+        const QPointer<MobileDocumentHome> home(this);
         auto *recent=KisRecentFilesManager::instance();
         for(const auto &entry:recent->recentFiles()) {
             const QString candidate=entry.m_url.isLocalFile()?
                 entry.m_url.toLocalFile():entry.m_url.toString();
             if(projectKey(candidate)==key)recent->remove(entry.m_url);
+            if(!home)return;
         }
         if(m_scanCancel)m_scanCancel->store(true);
+        m_scanner.clear();++m_scanGeneration;
         m_starred.remove(key);
         saveStars();
         m_cache.remove(path);
@@ -946,7 +1060,6 @@ private:
             }),entries.end());
             MobileProjectIndex::save(entries);
         });
-        m_message->setText(i18n("Drawing deleted."));
     }
 
     void updateProjectLabel(QListWidgetItem *item) const
