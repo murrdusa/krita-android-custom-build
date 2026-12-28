@@ -40,7 +40,10 @@ public:
             QStringLiteral("content://"),Qt::CaseInsensitive);
         const bool secondProvider=second.startsWith(
             QStringLiteral("content://"),Qt::CaseInsensitive);
-        if(firstProvider!=secondProvider)return false;
+        if(firstProvider!=secondProvider) {
+            const auto identity=MobileSavedVersionArchive::canonicalIdentity(first);
+            return !identity.isEmpty() && identity==MobileSavedVersionArchive::canonicalIdentity(second);
+        }
         if(firstProvider)
             return MobileSavedVersionArchive::canonicalIdentity(first)==
                    MobileSavedVersionArchive::canonicalIdentity(second);

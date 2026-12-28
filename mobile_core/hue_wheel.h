@@ -4,9 +4,13 @@
 #include <QColor>
 #include <QPainter>
 #include <QMouseEvent>
+#include <QTouchEvent>
+#include <QTabletEvent>
+#include <QElapsedTimer>
 #include <QConicalGradient>
 #include <QtMath>
 #include <functional>
+#include <cmath>
 // This is only a visual selector. Krita's KoColor and canvas resource
 // provider remain authoritative for the foreground paint color.
 class MobileHueWheel final : public QWidget
@@ -17,7 +21,7 @@ public:
     {
         setMinimumSize(170,170);
         setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
-        setAttribute(Qt::WA_AcceptTouchEvents,false);
+        setAttribute(Qt::WA_AcceptTouchEvents,true);
     }
 
     std::function<void(const QColor&,bool)> onChosen;
@@ -25,8 +29,9 @@ public:
     void showColor(const QColor &color)
     {
         if(!color.isValid() || m_dragMode!=None)return;
-        int hue=0,sat=0,value=0,alpha=0;
-        color.getHsv(&hue,&sat,&value,&alpha);
+        qreal hue=0,sat=0,value=0,alpha=0;
+        color.getHsvF(&hue,&sat,&value,&alpha);
+        if(hue>=0)hue*=360.0;
         if(m_sat==sat && m_val==value &&
            (hue<0 || m_hue==hue))return;
         if(hue>=0)m_hue=hue;
@@ -42,7 +47,28 @@ protected:
            m_dragMode!=None) {
             m_dragMode=None;
             unsetCursor();
-            if(onChosen)onChosen(QColor::fromHsv(m_hue,m_sat,m_val),true);
+            if(onChosen)onChosen(QColor::fromHsvF(m_hue/360.0,m_sat,m_val),true);
+        }
+        // Handle native positions directly. Android's synthesized mouse stream
+        // may wait for the drag threshold and rounds away subpixel movement.
+        if(event->type()==QEvent::TouchBegin || event->type()==QEvent::TouchUpdate ||
+           event->type()==QEvent::TouchEnd || event->type()==QEvent::TouchCancel) {
+            m_native.restart();auto *touch=static_cast<QTouchEvent*>(event);
+            const auto points=touch->touchPoints();
+            if(event->type()==QEvent::TouchCancel || points.size()!=1) {
+                if(m_dragMode!=None){m_dragMode=None;if(onChosen)onChosen(QColor::fromHsvF(m_hue/360.0,m_sat,m_val),true);}
+            } else {
+                const QPointF point=points.first().pos();
+                if(event->type()==QEvent::TouchBegin)beginPosition(point);
+                if(m_dragMode!=None)applyPosition(point,event->type()==QEvent::TouchEnd);
+            }
+            event->accept();return true;
+        }
+        if(event->type()==QEvent::TabletPress || event->type()==QEvent::TabletMove || event->type()==QEvent::TabletRelease) {
+            m_native.restart();const auto point=static_cast<QTabletEvent*>(event)->posF();
+            if(event->type()==QEvent::TabletPress)beginPosition(point);
+            if(m_dragMode!=None)applyPosition(point,event->type()==QEvent::TabletRelease);
+            event->accept();return true;
         }
         return QWidget::event(event);
     }
@@ -78,7 +104,7 @@ protected:
         if(square.isEmpty())return;
         QLinearGradient horizontal(square.topLeft(),square.topRight());
         horizontal.setColorAt(0,Qt::white);
-        horizontal.setColorAt(1,QColor::fromHsv(m_hue,255,255));
+        horizontal.setColorAt(1,QColor::fromHsvF(m_hue/360.0,1,1));
         QLinearGradient vertical(square.topLeft(),square.bottomLeft());
         vertical.setColorAt(0,Qt::transparent);
         vertical.setColorAt(1,Qt::black);
@@ -90,8 +116,8 @@ protected:
         p.setPen(QPen(QColor(24,25,29,190),scale()));
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(square,3*scale(),3*scale());
-        const QPointF mark(square.left()+m_sat/255.0*square.width(),
-                           square.top()+(1.0-m_val/255.0)*square.height());
+        const QPointF mark(square.left()+m_sat*square.width(),
+                           square.top()+(1.0-m_val)*square.height());
         p.setPen(QPen(Qt::black,3*scale()));
         p.drawEllipse(mark,5*scale(),5*scale());
         p.setPen(QPen(Qt::white,1.5*scale()));
@@ -100,32 +126,39 @@ protected:
     void mousePressEvent(QMouseEvent *event) override
     {
         if(event->button()!=Qt::LeftButton)return;
-        const QPointF delta=event->pos()-wheelCenter();
-        const qreal dist=qSqrt(delta.x()*delta.x()+delta.y()*delta.y());
-        const qreal radius=wheelRadius();
-        if(squareRect().contains(event->pos()))m_dragMode=SV;
-        else if(radius>0 && dist>=radius-qMax(8.0,10*scale()) && dist<=radius+qMax(6.0,12*scale()))m_dragMode=Hue;
-        else {event->ignore();return;}
+        if(duplicate(event))return;
+        if(!beginPosition(event->localPos())){event->ignore();return;}
         setCursor(Qt::CrossCursor);
-        applyPosition(event->pos(),false);
+        applyPosition(event->localPos(),false);
         event->accept();
     }
     void mouseMoveEvent(QMouseEvent *event) override
     {
-        if(m_dragMode==None || !(event->buttons()&Qt::LeftButton))return;
-        applyPosition(event->pos(),false);
+        if(duplicate(event) || m_dragMode==None || !(event->buttons()&Qt::LeftButton))return;
+        applyPosition(event->localPos(),false);
         event->accept();
     }
     void mouseReleaseEvent(QMouseEvent *event) override
     {
-        if(m_dragMode==None)return;
-        applyPosition(event->pos(),true);
-        m_dragMode=None;
+        if(duplicate(event) || m_dragMode==None)return;
         unsetCursor();
+        applyPosition(event->localPos(),true);
         event->accept();
     }
 private:
     enum DragMode {None,Hue,SV};
+    bool duplicate(QMouseEvent *event) {
+        if(m_native.isValid() && m_native.elapsed()<400 && event->source()!=Qt::MouseEventNotSynthesized){event->accept();return true;}
+        return false;
+    }
+    bool beginPosition(const QPointF &point) {
+        const QPointF delta=point-wheelCenter();const qreal dist=qSqrt(delta.x()*delta.x()+delta.y()*delta.y());
+        const qreal radius=wheelRadius();
+        if(squareRect().contains(point))m_dragMode=SV;
+        else if(radius>0 && dist>=radius-qMax(8.0,10*scale()) && dist<=radius+qMax(6.0,12*scale()))m_dragMode=Hue;
+        else m_dragMode=None;
+        return m_dragMode!=None;
+    }
     QPointF wheelCenter() const {return QRectF(rect()).center();}
     qreal scale() const {return qMin(width(),height())/170.0;}
     qreal wheelRadius() const {return qMin(width(),height())/2.0-(m_rimInset-4)*scale();}
@@ -140,7 +173,7 @@ private:
         if(m_dragMode==Hue) {
             const QPointF d=point-wheelCenter();
             const qreal angle=qRadiansToDegrees(qAtan2(-d.y(),d.x()));
-            m_hue=(qRound(angle)+360)%360;
+            m_hue=std::fmod(angle+360.0,360.0);
         } else if(m_dragMode==SV) {
             const QRectF square=squareRect();
             if(square.isEmpty())return;
@@ -148,13 +181,15 @@ private:
                                       square.width(),1.0);
             const qreal y=qBound(0.0,(point.y()-square.top())/
                                       square.height(),1.0);
-            m_sat=qRound(255*x);
-            m_val=qRound(255*(1-y));
+            m_sat=x;
+            m_val=1-y;
         }
+        if(final)m_dragMode=None;
         update();
-        if(onChosen)onChosen(QColor::fromHsv(m_hue,m_sat,m_val),final);
+        if(onChosen)onChosen(QColor::fromHsvF(m_hue/360.0,m_sat,m_val),final);
     }
-    int m_hue=0,m_sat=255,m_val=255;
+    qreal m_hue=0,m_sat=1,m_val=1;
+    QElapsedTimer m_native;
     DragMode m_dragMode=None;
     int m_rimInset;
 };

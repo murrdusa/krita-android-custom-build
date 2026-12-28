@@ -507,7 +507,9 @@ private:
     {
         if(!color.isValid())return;
         if(color.hsvHue()>=0)m_hue=color.hsvHue();
-        m_wheel->showColor(QColor::fromHsv(m_hue,color.hsvSaturation(),color.value()));
+        // Keep the selector's fractional HSV values; integer slider labels
+        // must not quantize fine wheel movements back to whole HSV steps.
+        m_wheel->showColor(color);
         if(!m_hex->hasFocus())m_hex->setText(color.name());
         const int values[]{m_hue,qRound(color.hsvSaturationF()*100),qRound(color.valueF()*100)};
         paintTracks(m_values,m_hue,color);

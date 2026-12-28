@@ -834,15 +834,17 @@ int main(int argc,char **argv)
         "content://com.android.externalstorage.documents/tree/primary%3ADrawings/document/primary%3ADrawings%2Fart.kra");
     const QString treeUri2=QStringLiteral(
         "content://com.android.externalstorage.documents/tree/primary%3A/document/primary%3ADrawings%2Fart.kra");
-    require(MobileSavedVersionArchive::canonicalIdentity(treeUri1)==docUri,
+    const QString sharedIdentity=MobileSavedVersionArchive::canonicalIdentity(
+        QStringLiteral("/storage/emulated/0/Drawings/art.kra"));
+    require(MobileSavedVersionArchive::canonicalIdentity(treeUri1)==sharedIdentity,
             "treeUri1 must normalize to canonical document URI");
-    require(MobileSavedVersionArchive::canonicalIdentity(treeUri2)==docUri,
+    require(MobileSavedVersionArchive::canonicalIdentity(treeUri2)==sharedIdentity,
             "treeUri2 must normalize to canonical document URI");
-    require(MobileSavedVersionArchive::canonicalIdentity(docUri)==docUri,
+    require(MobileSavedVersionArchive::canonicalIdentity(docUri)==sharedIdentity,
             "direct docUri must remain canonical identity");
     const QString decoratedUri=treeUri1+
         QStringLiteral("?grant=temporary#picker");
-    require(MobileSavedVersionArchive::canonicalIdentity(decoratedUri)==docUri,
+    require(MobileSavedVersionArchive::canonicalIdentity(decoratedUri)==sharedIdentity,
             "picker URI query and fragment must not fork a document identity");
     const QString docFolder=MobileSavedVersionArchive::folderFor(docUri,store);
     const QString treeFolder1=MobileSavedVersionArchive::folderFor(treeUri1,store);

@@ -677,8 +677,10 @@ public:
             deferViewCommand([alive,guardedHome,documents](
                     const QPointer<QObject> &selected) {
                 if(!alive || !guardedHome)return;
-                // Close can enter Save/Discard/Cancel, which may close
-                // the parent window and delete Home synchronously.
+                // Home keeps the project, like the gallery workflow. A failed
+                // save leaves its canvas open; explicit Close still offers
+                // the native Save/Discard/Cancel transaction.
+                if(!documents->saveDocumentView(selected) || !alive || !guardedHome)return;
                 const bool closed=documents->closeDocumentView(selected);
                 if(closed && alive && guardedHome)
                     guardedHome->showHome();

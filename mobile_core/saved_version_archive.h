@@ -132,6 +132,18 @@ public:
         QSettings().setValue(QStringLiteral("MobileStudio/savedPreviewRevisions"),revisions);
     }
 
+    static QString primaryStorageRoot() {
+        static const QString root=[]() {
+#ifdef Q_OS_ANDROID
+            const auto folder=QAndroidJniObject::callStaticObjectMethod(
+                "android/os/Environment","getExternalStorageDirectory","()Ljava/io/File;");
+            if(folder.isValid())return folder.callObjectMethod("getAbsolutePath","()Ljava/lang/String;").toString();
+#endif
+            return QStringLiteral("/storage/emulated/0");
+        }();
+        return root;
+    }
+
     // Normalizes file and provider identities so that different access methods
     // (such as Android SAF folder tree grants vs direct document URIs) map to
     // the same underlying document and project version history.
@@ -176,6 +188,27 @@ public:
         if(slash==-1)return documentUri.toLower();
         const QString authority=documentUri.mid(schemeLength,slash-schemeLength).toLower();
         const QString path=documentUri.mid(slash);
+        // A shared-storage document can arrive from the system picker and
+        // from our filesystem scan. They are one project, not two gallery
+        // entries with separate recovery histories. Map only Android's known
+        // primary-storage provider, never an arbitrary provider/cloud URI.
+        if(authority==QStringLiteral("com.android.externalstorage.documents")) {
+            const int marker=path.indexOf(QStringLiteral("/document/"));
+            if(marker>=0) {
+                const QString id=QUrl::fromPercentEncoding(path.mid(marker+10).toUtf8());
+                if(id.startsWith(QStringLiteral("primary:"))) {
+                    const QString relative=id.mid(8);
+                    if(!relative.isEmpty() && !relative.startsWith(QLatin1Char('/')) &&
+                       !relative.split(QLatin1Char('/')).contains(QStringLiteral(".."))) {
+                        const QString root=primaryStorageRoot();
+                        if(!root.isEmpty()) {
+                            const QString identity=canonicalIdentity(QDir(root).filePath(relative));
+                            if(!identity.isEmpty())return identity;
+                        }
+                    }
+                }
+            }
+        }
         // Android DocumentsContract: tree document URIs have the form:
         // /tree/<treeDocumentId>/document/<documentId>
         // Direct document URIs have the form:
@@ -212,9 +245,18 @@ public:
         const QString digest=QString::fromLatin1(QCryptographicHash::hash(
             identity.toUtf8(),QCryptographicHash::Sha256).toHex());
         const QString canonicalFolder=QDir(base).filePath(digest);
-        if(source!=identity) {
+        QStringList previousIdentities{source};
+        // Earlier versions keyed primary-storage history by its direct SAF
+        // URI. Preserve that history even when the gallery opens a local path.
+        const QString primaryPrefix=primaryStorageRoot()+QLatin1Char('/');
+        if(identity.startsWith(primaryPrefix)) {
+            const QString id=QStringLiteral("primary:")+identity.mid(primaryPrefix.size());
+            previousIdentities.append(QStringLiteral("content://com.android.externalstorage.documents/document/")+
+                QString::fromLatin1(QUrl::toPercentEncoding(id)));
+        }
+        for(const QString &previous:previousIdentities)if(previous!=identity) {
             const QString legacyDigest=QString::fromLatin1(QCryptographicHash::hash(
-                source.toUtf8(),QCryptographicHash::Sha256).toHex());
+                previous.toUtf8(),QCryptographicHash::Sha256).toHex());
             const QString legacyFolder=QDir(base).filePath(legacyDigest);
             if(legacyFolder!=canonicalFolder && QDir(legacyFolder).exists()) {
                 migrateFolder(legacyFolder,canonicalFolder);

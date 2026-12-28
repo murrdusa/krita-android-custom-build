@@ -75,6 +75,7 @@
 #include "document_workflow.h"
 #include "mobile_draft_recovery.h"
 #include "project_preview_cache.h"
+#include "project_library.h"
 #include "saved_version_archive.h"
 
 // ---------------------------------------------------------------------------
@@ -1197,6 +1198,11 @@ private:
         m_attempted.clear();
         if(m_scanCancel)m_scanCancel->store(true);
         for(const auto &draft:unnamed)addProject(draft);
+        // App-owned projects remain visible without a shared-storage grant
+        // and when Android has evicted an older entry from Recent.
+        for(const auto &project:MobileProjectLibrary::projects())
+            addProject({project.absoluteFilePath(),project.completeBaseName(),
+                        project.lastModified().toMSecsSinceEpoch(),{}});
         if(mode==Recent) {
             m_message->setText(i18n("Recently opened drawings"));
             QHash<QString,MobileProjectIndexEntry> indexed;

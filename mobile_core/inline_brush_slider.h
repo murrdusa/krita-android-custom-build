@@ -41,6 +41,10 @@ public:
         setValue(value);
     }
     qreal value() const{return m_value;}
+    qreal displayFraction() const {
+        if(adaptive())return m_active?m_dragFraction:.5;
+        return std::pow(qBound(qreal(0),(m_value-m_min)/(m_max-m_min),qreal(1)),m_cubic?1.0/3.0:1.0);
+    }
     bool adjusting() const{return m_active;}
     void setOrientation(Qt::Orientation orientation) {m_orientation=orientation;update();}
 protected:
@@ -50,7 +54,7 @@ protected:
         const QRectF box(0,0,m_orientation==Qt::Vertical?height():width(),m_orientation==Qt::Vertical?width():height());
         painter.setPen(QPen(m_active?QColor("#a8e1fa"):QColor("#9299a5"),1));
         painter.setBrush(QColor(35,44,54,200));painter.drawRoundedRect(box.adjusted(.5,.5,-.5,-.5),3,3);
-        const qreal fraction=std::pow(qBound(qreal(0),(m_value-m_min)/(m_max-m_min),qreal(1)),m_cubic?1.0/3.0:1.0);
+        const qreal fraction=displayFraction();
         painter.setPen(Qt::NoPen);painter.setBrush(QColor(92,158,192,110));
         painter.drawRoundedRect(QRectF(2,2,qMax(qreal(0),(box.width()-4)*fraction),box.height()-4),2,2);
         QFont font=painter.font();font.setPixelSize(11);painter.setFont(font);painter.setPen(Qt::white);
@@ -66,26 +70,32 @@ protected:
             m_native.restart();auto *touch=static_cast<QTouchEvent*>(event);const auto points=touch->touchPoints();
             if(type==QEvent::TouchCancel || points.size()>1) {cancel();event->accept();return true;}
             if(!points.isEmpty()) {
-                if(type==QEvent::TouchBegin)begin();
+                if(type==QEvent::TouchBegin)begin(points.first().pos());
                 adjust(points.first().pos(),type==QEvent::TouchEnd);
             } else if(type==QEvent::TouchEnd)m_active=false;
             event->accept();return true;
         }
         if(type==QEvent::TabletPress || type==QEvent::TabletMove || type==QEvent::TabletRelease) {
             m_native.restart();auto *tablet=static_cast<QTabletEvent*>(event);
-            if(type==QEvent::TabletPress)begin();
+            if(type==QEvent::TabletPress)begin(tablet->posF());
             if(m_active)adjust(tablet->posF(),type==QEvent::TabletRelease);
             event->accept();return true;
         }
         if(type==QEvent::Hide)m_active=false;
         return QWidget::event(event);
     }
-    void mousePressEvent(QMouseEvent *event) override {if(duplicate(event))return;if(event->button()==Qt::LeftButton){begin();adjust(event->pos(),false);event->accept();}}
-    void mouseMoveEvent(QMouseEvent *event) override {if(duplicate(event))return;if(m_active && event->buttons()&Qt::LeftButton){adjust(event->pos(),false);event->accept();}}
-    void mouseReleaseEvent(QMouseEvent *event) override {if(duplicate(event))return;if(m_active && event->button()==Qt::LeftButton){adjust(event->pos(),true);event->accept();}}
+    void mousePressEvent(QMouseEvent *event) override {if(duplicate(event))return;if(event->button()==Qt::LeftButton){begin(event->localPos());adjust(event->localPos(),false);event->accept();}}
+    void mouseMoveEvent(QMouseEvent *event) override {if(duplicate(event))return;if(m_active && event->buttons()&Qt::LeftButton){adjust(event->localPos(),false);event->accept();}}
+    void mouseReleaseEvent(QMouseEvent *event) override {if(duplicate(event))return;if(m_active && event->button()==Qt::LeftButton){adjust(event->localPos(),true);event->accept();}}
 private:
     bool duplicate(QMouseEvent *event) {if(m_native.isValid() && m_native.elapsed()<400 && event->source()!=Qt::MouseEventNotSynthesized){event->accept();return true;}return false;}
-    void begin(){if(!isEnabled())return;m_initial=m_value;m_active=true;}
+    bool adaptive() const{return m_role==QStringLiteral("size") && m_cubic && m_unit==QStringLiteral("px");}
+    qreal fractionAt(const QPointF &point) const {
+        const qreal length=qMax(1,(m_orientation==Qt::Vertical?height():width())-12);
+        const qreal position=m_orientation==Qt::Vertical?height()-point.y()-6:point.x()-6;
+        return qBound(qreal(0),position/length,qreal(1));
+    }
+    void begin(const QPointF &point){if(!isEnabled())return;m_initial=m_value;m_startFraction=fractionAt(point);m_dragFraction=.5;m_active=true;}
     bool refreshAdjustment(){
         if(!m_active)return false;
         const QPointer<MobileInlineBrushSlider> self(this);
@@ -96,10 +106,19 @@ private:
     void cancel(){if(!refreshAdjustment())return;m_value=m_initial;m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,true);}
     void adjust(const QPointF &point,bool final) {
         if(!refreshAdjustment())return;
-        const qreal length=qMax(1,(m_orientation==Qt::Vertical?height():width())-12);
-        const qreal position=m_orientation==Qt::Vertical?height()-point.y()-6:point.x()-6;
-        const qreal fraction=qBound(qreal(0),position/length,qreal(1));
-        m_value=m_min+(m_max-m_min)*std::pow(fraction,m_cubic?3.0:1.0);
+        const qreal fraction=fractionAt(point);
+        if(adaptive()) {
+            const qreal movement=fraction-m_startFraction;
+            const qreal side=movement>=0?1-m_startFraction:m_startFraction;
+            const qreal delta=qBound(qreal(-1),side>0?movement/side:0,qreal(1));
+            m_dragFraction=.5+.5*delta;
+            // The middle stays proportional to the size at gesture start.
+            // Accelerate near either end so the entire native range remains
+            // reachable in one stroke, including from very small brushes.
+            const qreal near=qBound(m_min,m_initial*std::exp2(delta),m_max);
+            const qreal edge=std::pow(qAbs(delta),8);
+            m_value=qBound(m_min,near*(1-edge)+(delta<0?m_min:m_max)*edge,m_max);
+        } else m_value=m_min+(m_max-m_min)*std::pow(fraction,m_cubic?3.0:1.0);
         if(final)m_active=false;update();const auto changed=onValueChanged;if(changed)changed(m_value,final);
     }
     QPointer<QObject> m_target;
@@ -107,6 +126,7 @@ private:
     bool m_cubic=false;
     Qt::Orientation m_orientation;
     qreal m_min=0,m_max=1,m_value=0,m_initial=0;
+    qreal m_startFraction=.5,m_dragFraction=.5;
     bool m_active=false;
     QElapsedTimer m_native;
 };

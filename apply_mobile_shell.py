@@ -484,7 +484,7 @@ def main(root:Path):
         (own/"mobile_core/tool_return.h").read_text(encoding="utf-8"),encoding="utf-8")
     (root/"libs/ui/layout_snap.h").write_text(
         (own/"mobile_core/layout_snap.h").read_text(encoding="utf-8"),encoding="utf-8")
-    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h","tool_parameter.h","menu_content.h","flick_motion.h","search_control.h","file_format_picker.h","export_options_menu.h"):
+    for header in ("pen_pressure.h","brush_feedback.h","volume_bindings.h","menu_page.h","brush_capability_cache.h","hue_wheel.h","inline_brush_slider.h","tool_parameter.h","menu_content.h","flick_motion.h","search_control.h","file_format_picker.h","export_options_menu.h","project_library.h"):
         (root/"libs/ui"/header).write_text((own/"mobile_core"/header).read_text(encoding="utf-8"),encoding="utf-8")
     file_dialog=root/"libs/widgetutils/KoFileDialog.cpp"
     file_source=file_dialog.read_text(encoding="utf-8")

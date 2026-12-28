@@ -42,6 +42,7 @@
 #include "open_document_destination_policy.h"
 #include "view_identity_guard.h"
 #include "file_format_picker.h"
+#include "project_library.h"
 
 class MobileKritaStandaloneDocuments final : public MobileDocumentHostPort,
                                             public QEnableSharedFromThis<MobileKritaStandaloneDocuments>
@@ -490,12 +491,27 @@ private:
             QString::fromLatin1(currentMime)) && !currentPath.isEmpty() &&
             !MobileNativeDocumentPathPolicy::canModifyOriginal(currentPath,false);
         if(!stillSelected())return false;
-        const bool choosePath=MobileNativeDocumentPathPolicy::needsSaveAs(
+        const QByteArray projectMime=guardedDocument->nativeFormatMimeType();
+        if(!stillSelected())return false;
+        const bool nativeProject=currentMime==projectMime || currentMime=="application/x-krita-archive";
+        const bool librarySave=!exporting && !saveAs &&
+            (currentPath.isEmpty() || recovered || !nativeProject);
+        const bool choosePath=librarySave || MobileNativeDocumentPathPolicy::needsSaveAs(
             currentPath,saveAs || readOnlyPhotoshop,recovered,unsupportedMime);
 
         QString target=currentPath;
         QByteArray targetMime=currentMime;
-        if(choosePath) {
+        if(librarySave) {
+            const auto *info=guardedDocument->documentInfo();
+            if(!stillSelected())return false;
+            const QString title=currentPath.isEmpty()?
+                (info?info->aboutInfo(QStringLiteral("title")):QString()):
+                MobileSavedVersionArchive::projectName(currentPath);
+            if(!stillSelected())return false;
+            target=MobileProjectLibrary::allocate(currentPath.isEmpty()?title:QFileInfo(title).completeBaseName());
+            targetMime=projectMime;
+            if(target.isEmpty())return false;
+        } else if(choosePath) {
             KoFileDialog dialog(m_runtime->window(),
                                 KoFileDialog::SaveFile,
                                 exporting?QStringLiteral("MobileStudioExportCopy"):
@@ -512,7 +528,7 @@ private:
             const QString nativeMime=QString::fromLatin1(
                 guardedDocument->nativeFormatMimeType());
             if(!stillSelected())return false;
-            const QString preferred=unsupportedMime || currentMime.isEmpty() || readOnlyPhotoshop?
+            const QString preferred=!exporting || unsupportedMime || currentMime.isEmpty() || readOnlyPhotoshop?
                 nativeMime:QString::fromLatin1(currentMime);
             QStringList ordered=formats;ordered.removeDuplicates();ordered.sort();
             const QStringList common={nativeMime,QStringLiteral("image/png"),QStringLiteral("image/jpeg"),
@@ -520,6 +536,7 @@ private:
             for(auto it=common.crbegin();it!=common.crend();++it)if(ordered.removeAll(*it))ordered.prepend(*it);
             MobileFileFormatPicker::Formats choices;
             for(const auto &mime:ordered){
+                if(!exporting && mime!=nativeMime)continue;
                 QString description=KisMimeDatabase::descriptionForMimeType(mime);if(description.isEmpty())description=mime;
                 const auto suffixes=KisMimeDatabase::suffixesForMimeType(mime);
                 if(!suffixes.isEmpty())description+=QStringLiteral(" (.%1)").arg(suffixes.first());
@@ -545,6 +562,11 @@ private:
 
         if(target.isEmpty() || targetMime.isEmpty() ||
            !stillOwnedSelected())return false;
+        if(!choosePath && !exporting) {
+            const bool modified=guardedDocument->isModified();
+            if(!stillOwnedSelected())return false;
+            if(!modified)return true; // Repeated Save/Home must not write another copy/version.
+        }
         // With multiple native canvases, a Save As or Export Copy could
         // otherwise overwrite the on-disk project of a different open
         // tab while its dirty in-memory artwork remains unsaved.
@@ -673,6 +695,8 @@ private:
         }
         if(!stillSaving())return false;
         if(!exporting) {
+            guardedDocument->setRecovered(false);
+            if(!stillSaving())return false;
             MobileSavedVersionArchive::recordPreviewRevision(target);
             if(!stillSaving())return false;
             rememberPath(target);

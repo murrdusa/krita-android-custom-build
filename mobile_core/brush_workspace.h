@@ -23,6 +23,7 @@
 #include <QMessageBox>
 #include <QLineEdit>
 #include "tool_parameter.h"
+#include "inline_brush_slider.h"
 #include <QListView>
 #include <QTreeWidget>
 #include <QListWidget>
@@ -155,6 +156,23 @@ public:
         m_size->setSingleStep(1);
         styleBrushSlider(m_size);
         sizeAndOpacity->addWidget(m_size,2);
+        if(slidersOnly && !toolSettings) {
+            // Floating size uses the same relative/recentering control as
+            // toolbar size. Keep numeric editing in the full brush settings.
+            sizeAndOpacity->removeWidget(m_size);m_size->hide();
+            m_adaptiveSize=new MobileInlineBrushSlider(QStringLiteral("size"),Qt::Horizontal,this);
+            m_adaptiveSize->setMinimumHeight(36);
+            sizeAndOpacity->addWidget(m_adaptiveSize,2);
+            m_adaptiveSize->beforeAdjustment=[this](){refresh();};
+            m_adaptiveSize->onValueChanged=[this](qreal value,bool final) {
+                MobileToolParameter tool;
+                if(toolParameter && toolParameter(QStringLiteral("size"),tool)){tool.write(value,final);return;}
+                if(auto *provider=resources()) {
+                    provider->setSize(value);
+                    if(onSizeAdjusted)onSizeAdjusted(value);
+                }
+            };
+        }
         m_opacity=new KisDoubleSliderSpinBox(this);
         m_opacity->setRange(0,100,0);
         m_opacity->setPrefix(i18n("Opacity: "));
@@ -501,7 +519,8 @@ public:
 
     void setSliderVisibility(bool size,bool opacity)
     {
-        m_size->setVisible(size);
+        m_size->setVisible(size && !m_adaptiveSize);
+        if(m_adaptiveSize)m_adaptiveSize->setVisible(size);
         m_opacity->setVisible(opacity);
     }
 
@@ -510,6 +529,14 @@ public:
         auto *provider=resources();
         if(!provider)return;
         m_syncing=true;
+        if(m_adaptiveSize) {
+            MobileToolParameter tool;
+            if(toolParameter && toolParameter(QStringLiteral("size"),tool))
+                m_adaptiveSize->configureParameter(tool.label,tool.unit,tool.low,tool.high,tool.value,tool.cubic,
+                    tool.source && tool.source->isEnabled(),tool.source);
+            else m_adaptiveSize->configureParameter(i18n("Size"),QStringLiteral("px"),.01,
+                KisImageConfig(true).maxBrushSize(),provider->size(),true,true,provider);
+        }
         for(const auto &role:{QStringLiteral("size"),QStringLiteral("opacity")}) {
             const bool size=role==QStringLiteral("size");auto *slider=size?m_size:m_opacity;
             MobileToolParameter tool;
@@ -1991,6 +2018,7 @@ private:
     QToolButton *m_detailToggle=nullptr;
     bool m_detailsExpanded=true;
     KisDoubleSliderSpinBox *m_size=nullptr,*m_opacity=nullptr,*m_flow=nullptr;
+    MobileInlineBrushSlider *m_adaptiveSize=nullptr;
     KisDoubleSliderSpinBox *m_angle=nullptr,*m_smudgeStrength=nullptr,*m_smudgeRadius=nullptr;
     KisDoubleSliderSpinBox *m_blurAmount=nullptr,*m_blurAngle=nullptr;
     QCheckBox *m_sampleLayers=nullptr,*m_accumulateBlur=nullptr;
