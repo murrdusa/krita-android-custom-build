@@ -58,6 +58,18 @@ public:
         panel->setObjectName(QStringLiteral("mobileNewCanvas"));
         panel->setAccessibleName(i18n("New canvas"));
         panel->anchorTo(nullptr,QSize(525,600));
+        const QPointer<QWidget> formHost(owner);
+        panel->fitGeometry=[formHost](const QRect &requested) {
+            auto *input=QGuiApplication::inputMethod();
+            if(!formHost || !input->isVisible())return requested;
+            const QPoint offset=formHost->mapTo(formHost->window(),QPoint());
+            const QRect keyboard=input->keyboardRectangle().translated(-offset).toAlignedRect();
+            return MobileMenuContent::fitAboveKeyboard(requested,formHost->rect(),keyboard);
+        };
+        QObject::connect(QGuiApplication::inputMethod(),&QInputMethod::visibleChanged,
+                         panel,&MobileTransientPanel::reposition);
+        QObject::connect(QGuiApplication::inputMethod(),&QInputMethod::keyboardRectangleChanged,
+                         panel,&MobileTransientPanel::reposition);
         // Keep actions visible even on short portrait phones and with
         // Android display scaling. Only the form itself scrolls.
         auto *layout=new QVBoxLayout(panel);

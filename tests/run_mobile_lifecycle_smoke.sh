@@ -45,6 +45,7 @@ inputs=(
     "$repo/tests/mobile_layer_identity_regression.cpp"
     "$repo/tests/qt_android_document_intents.cpp"
     "$repo/tests/qt_studio_text_input.cpp"
+    "$repo/tests/qt_keyboard_form.cpp"
     "$repo/mobile_core/android_document_intents.cpp"
     "$repo/tests/qt_scroll_input_focus.cpp"
     "$repo/tests/qt_project_preview_cache.cpp"
@@ -91,14 +92,14 @@ fi
 
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_precise_drawing_controls qt_project_library qt_project_file_operations qt_native_document_path_policy qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive qt_perspective_placement mobile_layer_identity_regression qt_android_document_intents qt_studio_text_input; do
+for name in qt_toolbar_startup qt_native_view_stack qt_native_document_rollback qt_canvas_resume_observer qt_snap_reflow qt_canvas_menu_dismiss qt_menu_pages qt_document_close_prompt qt_phone_portrait qt_mobile_toolbar_drag qt_active_tool_parameters qt_precise_drawing_controls qt_project_library qt_project_file_operations qt_native_document_path_policy qt_scroll_input_focus qt_project_preview_cache qt_saved_version_archive qt_perspective_placement mobile_layer_identity_regression qt_android_document_intents qt_studio_text_input qt_keyboard_form; do
     echo "Native Qt lifecycle tests: compiling $name"
     extra_flags=()
     if [[ "$name" == qt_toolbar_startup ]]; then
         extra_flags=(-fsanitize=address -fsanitize-address-use-after-scope -fno-omit-frame-pointer)
     fi
     modules=(Qt5Widgets)
-    if [[ "$name" == qt_canvas_menu_dismiss || "$name" == qt_scroll_input_focus || "$name" == qt_menu_pages || "$name" == qt_document_close_prompt || "$name" == qt_phone_portrait || "$name" == qt_mobile_toolbar_drag || "$name" == qt_active_tool_parameters || "$name" == qt_precise_drawing_controls ]]; then modules+=(Qt5Test); fi
+    if [[ "$name" == qt_canvas_menu_dismiss || "$name" == qt_scroll_input_focus || "$name" == qt_menu_pages || "$name" == qt_document_close_prompt || "$name" == qt_phone_portrait || "$name" == qt_mobile_toolbar_drag || "$name" == qt_active_tool_parameters || "$name" == qt_precise_drawing_controls || "$name" == qt_keyboard_form ]]; then modules+=(Qt5Test); fi
     c++ -std=c++17 -fPIC -O1 -g "${extra_flags[@]}" -DKRITA_MOBILE_QT_TEST -I"$repo" \
         "$repo/tests/$name.cpp" -o "$out/$name" \
         $(pkg-config --cflags --libs "${modules[@]}")
@@ -111,4 +112,4 @@ python3 "$repo/tests/run_layer_refresh_regression.py"
 python3 "$repo/tests/run_home_file_menu_regression.py"
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (26 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS (27 executables; exact source fingerprint $fingerprint)"

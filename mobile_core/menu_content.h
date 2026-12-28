@@ -36,6 +36,20 @@ protected:
     }
 };
 namespace MobileMenuContent {
+// Keep a form's fixed actions above a docked keyboard. Floating keyboards
+// should not collapse the whole form, and unrelated windows are unchanged.
+inline QRect fitAboveKeyboard(const QRect &requested,const QRect &bounds,const QRect &keyboard) {
+    const QRect overlap=bounds.intersected(keyboard);
+    if(overlap.isEmpty() || overlap.width()<bounds.width()/2 ||
+       keyboard.bottom()<bounds.bottom()-2)return requested;
+    QRect room=bounds.adjusted(8,8,-8,-8);
+    room.setBottom(qMin(room.bottom(),overlap.top()-8));
+    if(!room.isValid())return requested;
+    const QSize size=requested.size().boundedTo(room.size());
+    return QRect(QPoint(qBound(room.left(),requested.left(),room.right()-size.width()+1),
+                        qBound(room.top(),requested.top(),room.bottom()-size.height()+1)),size);
+}
+
 // Action labels can change while open, and fold/split-screen changes width.
 // Measure the actual viewport rather than freezing heights at initial creation.
 class ActionRows final:public QObject {
