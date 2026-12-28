@@ -4,6 +4,8 @@
 #include <QVBoxLayout>
 #include <QEventLoop>
 #include <QTimer>
+#include <QDialogButtonBox>
+#include <QPushButton>
 #include "mobile_core/studio_text_input.h"
 
 // Suppress the editor's own mouse focus handling so that focus changes
@@ -74,7 +76,56 @@ int main(int argc,char **argv)
     sendMouse(temporary,QEvent::MouseButtonRelease,tempTap);
     delete temporary;
     settle();
+
+    // Text prompts must request editor activation even without a tap. Put
+    // focus on Cancel after show to distinguish our deferred path from Qt's
+    // ordinary initial QInputDialog focus.
+    QInputDialog rename(&window);
+    rename.setInputMode(QInputDialog::TextInput);
+    rename.setTextValue("Drawing name");
+    rename.setWindowModality(Qt::ApplicationModal);
+    rename.show();
+    auto *buttons=rename.findChild<QDialogButtonBox*>();
+    auto *name=rename.findChild<QLineEdit*>();
+    if(!buttons || !name)return 5;
+    buttons->button(QDialogButtonBox::Cancel)->setFocus();
+    settle();
+    if(!name->hasFocus() || name->selectedText()!=QStringLiteral("Drawing name"))return 6;
+    rename.reject();
+    settle();
+
+    // A canceled prompt or a newly opened modal must not receive a delayed
+    // focus/keyboard request from a previous interaction.
+    anchor.setFocus();
+    StudioTextInput::activateEditor(&editor,true);
+    QDialog other(&window);
+    other.setWindowModality(Qt::ApplicationModal);
+    QVBoxLayout otherLayout(&other);
+    QLineEdit otherEditor;
+    otherLayout.addWidget(&otherEditor);
+    other.show();otherEditor.setFocus();
+    settle();
+    if(!otherEditor.hasFocus())return 7;
+    other.reject();window.activateWindow();settle();
+    anchor.setFocus();
+    StudioTextInput::activateEditor(&editor,true);
+    editor.hide();settle();
+    if(!anchor.hasFocus())return 8;
+    editor.show();editor.setReadOnly(true);
+    StudioTextInput::activateEditor(&editor,true);settle();
+    if(!anchor.hasFocus())return 9;
+    editor.setReadOnly(false);
+    auto *queued=new QLineEdit(&window);
+    queued->show();StudioTextInput::activateEditor(queued);delete queued;settle();
+
+    QInputDialog number(&window);
+    number.setInputMode(QInputDialog::IntInput);
+    number.show();
+    auto *numberButtons=number.findChild<QDialogButtonBox*>();
+    numberButtons->button(QDialogButtonBox::Cancel)->setFocus();settle();
+    if(!numberButtons->button(QDialogButtonBox::Cancel)->hasFocus())return 10;
+    number.reject();
     app.removeEventFilter(&filter);
-    qInfo("PASS: deferred editor focus, drag cancellation, deactivation and deleted editor");
+    qInfo("PASS: automatic text-dialog activation and selection, modal/hidden/read-only/deleted guards, numeric prompts and deferred touch focus");
     return 0;
 }

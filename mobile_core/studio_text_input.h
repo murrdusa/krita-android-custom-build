@@ -2,6 +2,7 @@
 #pragma once
 #include <QApplication>
 #include <QInputMethod>
+#include <QInputDialog>
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
@@ -16,12 +17,38 @@ class StudioTextInput final : public QObject
 public:
     using QObject::QObject;
 
+    // A dialog's initial focus does not count as an Android editor tap.
+    // Wait until its surface is shown and focus has reached the editor before
+    // requesting the IME; keep the same ordering for touch/pen activation.
+    static void activateEditor(QWidget *widget,bool selectAll=false)
+    {
+        const QPointer<QWidget> editor=textEditor(widget);
+        if(!editor)return;
+        QTimer::singleShot(0,editor.data(),[editor,selectAll]() {
+            if(!canActivate(editor))return;
+            editor->setFocus(Qt::OtherFocusReason);
+            if(!editor)return;
+            if(selectAll)if(auto *line=qobject_cast<QLineEdit*>(editor.data()))line->selectAll();
+            QTimer::singleShot(0,editor.data(),[editor]() {
+                if(!canActivate(editor) || !editor->hasFocus())return;
+                auto *input=QGuiApplication::inputMethod();
+                input->update(Qt::ImEnabled|Qt::ImHints|Qt::ImCursorRectangle);
+                input->show();
+            });
+        });
+    }
+
 protected:
     bool eventFilter(QObject *object,QEvent *event) override
     {
         QPoint global;
         bool start=false,end=false;
         switch(event->type()) {
+        case QEvent::Show:
+            if(auto *dialog=qobject_cast<QInputDialog*>(object))
+                if(dialog->inputMode()==QInputDialog::TextInput)
+                    activateEditor(dialog->findChild<QLineEdit*>(),true);
+            return false;
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonRelease:
         case QEvent::MouseMove: {
@@ -72,18 +99,7 @@ protected:
                 m_target.clear();
             if(end) {
                 if(m_target && m_target->rect().contains(m_target->mapFromGlobal(global))) {
-                    const QPointer<QWidget> editor=m_target;
-                    QTimer::singleShot(0,editor.data(),[editor]() {
-                        if(!editor || !editor->isVisible() || !textEditor(editor.data()))return;
-                        editor->setFocus(Qt::MouseFocusReason);
-                        if(!editor)return;
-                        QTimer::singleShot(0,editor.data(),[editor]() {
-                            if(!editor || !editor->isVisible() || !editor->hasFocus() || !textEditor(editor.data()))return;
-                            auto *input=QGuiApplication::inputMethod();
-                            input->update(Qt::ImEnabled|Qt::ImHints|Qt::ImCursorRectangle);
-                            input->show();
-                        });
-                    });
+                    activateEditor(m_target);
                 }
                 m_target.clear();
             }
@@ -92,6 +108,13 @@ protected:
     }
 
 private:
+    static bool canActivate(const QPointer<QWidget> &editor)
+    {
+        if(!editor || !editor->isVisible() || !textEditor(editor.data()))return false;
+        auto *modal=QApplication::activeModalWidget();
+        return !modal || modal==editor->window();
+    }
+
     static QWidget *textEditor(QWidget *widget)
     {
         for(;widget && widget->isEnabled();widget=widget->parentWidget()) {

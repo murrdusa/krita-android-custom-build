@@ -34,6 +34,7 @@
 #include <klocalizedstring.h>
 #include "engine_bridge.h"
 #include "crash_report.h"
+#include "studio_text_input.h"
 
 class MobileDocumentWorkflow final
 {
@@ -211,12 +212,10 @@ public:
             });
         });
         const QPointer<MobileTransientPanel> livePanel(panel);
-        const QPointer<QDialogButtonBox> liveActions(actions);
+        const QPointer<QLineEdit> liveName(name);
         panel->present();
         // Showing the panel can synchronously trigger host/window callbacks.
-        if(livePanel && liveActions)
-            if(auto *ok=liveActions->button(QDialogButtonBox::Ok))
-                ok->setFocus(Qt::OtherFocusReason);
+        if(livePanel && liveName)StudioTextInput::activateEditor(liveName,true);
     }
     static bool open(const MobileEngineBridge &engine,QWidget *owner)
     {
