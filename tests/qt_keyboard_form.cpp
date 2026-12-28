@@ -23,6 +23,12 @@ int main(int argc,char **argv){
     panel->fitGeometry=[&](const QRect &requested){return MobileMenuContent::fitAboveKeyboard(requested,host.rect(),keyboard);};
     panel->anchorTo(nullptr,{525,600});panel->present();QTest::qWait(30);
     const QRect original=panel->geometry();
+    const QRect scaled=MobileMenuContent::logicalKeyboardRect({0,1210,1856,950},qreal(8)/3);
+    check(scaled.top()==453 && scaled.width()==696 && scaled.bottom()>=809,"Fold density conversion left keyboard in physical pixels");
+    const QRect offset=MobileMenuContent::logicalKeyboardRect({0,600,720,1000},2,{0,50});
+    check(offset.top()==250 && offset.width()==360,"nested form host offset was ignored");
+    keyboard=scaled;panel->reposition();QTest::qWait(30);
+    check(panel->geometry().bottom()<scaled.top() && panel->rect().contains(actions->geometry()),"real Fold keyboard scale covered actions");
     for(const QSize size:{QSize(696,810),QSize(360,800),QSize(280,640),QSize(928,600),QSize(696,810)}){
         host.resize(size);keyboard=QRect(0,size.height()*55/100,size.width(),size.height()*45/100);
         panel->reposition();QTest::qWait(40);

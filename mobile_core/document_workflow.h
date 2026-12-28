@@ -63,7 +63,10 @@ public:
             auto *input=QGuiApplication::inputMethod();
             if(!formHost || !input->isVisible())return requested;
             const QPoint offset=formHost->mapTo(formHost->window(),QPoint());
-            const QRect keyboard=input->keyboardRectangle().translated(-offset).toAlignedRect();
+            // Krita's pinned Android Qt bridge returns native-pixel geometry.
+            // QWidget layouts use device-independent window coordinates.
+            const QRect keyboard=MobileMenuContent::logicalKeyboardRect(
+                input->keyboardRectangle(),formHost->devicePixelRatioF(),offset);
             return MobileMenuContent::fitAboveKeyboard(requested,formHost->rect(),keyboard);
         };
         QObject::connect(QGuiApplication::inputMethod(),&QInputMethod::visibleChanged,

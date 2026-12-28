@@ -36,6 +36,12 @@ protected:
     }
 };
 namespace MobileMenuContent {
+inline QRect logicalKeyboardRect(const QRectF &native,qreal pixelRatio,const QPoint &hostOffset={}) {
+    const qreal scale=pixelRatio>0?pixelRatio:1;
+    return QRectF(native.x()/scale,native.y()/scale,native.width()/scale,native.height()/scale)
+        .translated(-hostOffset).toAlignedRect();
+}
+
 // Keep a form's fixed actions above a docked keyboard. Floating keyboards
 // should not collapse the whole form, and unrelated windows are unchanged.
 inline QRect fitAboveKeyboard(const QRect &requested,const QRect &bounds,const QRect &keyboard) {
