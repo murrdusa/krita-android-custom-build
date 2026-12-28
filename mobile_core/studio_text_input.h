@@ -11,6 +11,8 @@
 #include <QTabletEvent>
 #include <QTimer>
 #include <QPointer>
+#include <QDebug>
+#include <QWindow>
 
 class StudioTextInput final : public QObject
 {
@@ -25,11 +27,18 @@ public:
         const QPointer<QWidget> editor=textEditor(widget);
         if(!editor)return;
         QTimer::singleShot(0,editor.data(),[editor,selectAll]() {
+            if(selectAll)qInfo() << "Mobile Studio: text prompt activation"
+                << QGuiApplication::applicationState() << canActivate(editor);
             if(!canActivate(editor))return;
             editor->setFocus(Qt::OtherFocusReason);
             if(!editor)return;
             if(selectAll)if(auto *line=qobject_cast<QLineEdit*>(editor.data()))line->selectAll();
-            QTimer::singleShot(0,editor.data(),[editor]() {
+            if(!editor)return;
+            QTimer::singleShot(0,editor.data(),[editor,selectAll]() {
+                if(selectAll)qInfo() << "Mobile Studio: text prompt input request"
+                    << QGuiApplication::applicationState() << (editor && editor->hasFocus())
+                    << (QGuiApplication::focusObject()==editor.data())
+                    << (QGuiApplication::focusWindow()!=nullptr);
                 if(!canActivate(editor) || !editor->hasFocus())return;
                 auto *input=QGuiApplication::inputMethod();
                 input->update(Qt::ImEnabled|Qt::ImHints|Qt::ImCursorRectangle);
