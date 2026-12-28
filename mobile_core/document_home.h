@@ -305,6 +305,7 @@ public:
             QStringLiteral("MobileStudio/projectSortOrder"),previousSort).toInt(),int(Starred)));
         const auto favorites=settings.value(QStringLiteral("MobileStudio/starredProjects")).toStringList();
         for(const auto &identity:favorites)m_starred.insert(identity);
+        loadHiddenProjects();
         auto *sortMenu=new QMenu(i18n("Sort projects"),m_sort);
         for(const auto order:{Newest,Name,Starred}) {
             auto *choice=sortMenu->addAction(sortLabel(order));
@@ -364,6 +365,8 @@ public:
                 this,[this](const QUrl &url) {
             const auto path=url.isLocalFile()?url.toLocalFile():url.toString();
             if(url.isLocalFile() && (!isIndexedProject(path) || MobileDraftRecovery::isDraft(path)))return;
+            // Explicitly opening/saving a file restores its gallery entry.
+            setProjectHidden(path,false);
             // A burst of recent-file notifications must not enqueue an
             // unbounded number of expensive index load/save jobs.
             // Coalesce duplicate paths and persist each pending batch in
@@ -961,11 +964,12 @@ private:
     {
         const QPointer<MobileDocumentHome> home(this);
         QPointer<QMessageBox> confirm(new QMessageBox(QMessageBox::Question,
-            i18n("Remove from Projects?"),i18n("Remove %1 from this gallery? The file and its recovery copies will remain in storage.",title),
+            i18n("Remove from Projects?"),i18n("Remove %1 from this gallery? The file and its recovery copies will remain in storage. Use Open file to add it again.",title),
             QMessageBox::Yes|QMessageBox::Cancel,this));
         confirm->setDefaultButton(QMessageBox::Cancel);
         const int result=confirm->exec();delete confirm.data();
         if(result==QMessageBox::Yes && home && home->isVisible()) {
+            setProjectHidden(path,true);
             forgetProject(path);if(home)m_message->setText(i18n("Removed from Projects."));
         }
     }
@@ -1029,11 +1033,31 @@ private:
             notice->exec();
             const bool removeReference=notice && notice->clickedButton()==forget;
             delete notice.data();
-            if(home && removeReference)forgetProject(path);
+            if(home && removeReference){setProjectHidden(path,true);forgetProject(path);}
             return;
         }
         forgetProject(path);
         if(home)m_message->setText(i18n("Drawing deleted."));
+    }
+
+    void loadHiddenProjects()
+    {
+        m_hiddenProjects.clear();
+        const auto keys=QSettings().value(QStringLiteral("MobileStudio/hiddenProjects")).toStringList();
+        for(const auto &key:keys)m_hiddenProjects.insert(key);
+    }
+
+    bool projectIsHidden(const QString &path) const
+    {
+        return m_hiddenProjects.contains(projectKey(path));
+    }
+
+    void setProjectHidden(const QString &path,bool hidden)
+    {
+        const QString key=projectKey(path);
+        if(key.isEmpty() || m_hiddenProjects.contains(key)==hidden)return;
+        if(hidden)m_hiddenProjects.insert(key);else m_hiddenProjects.remove(key);
+        QSettings().setValue(QStringLiteral("MobileStudio/hiddenProjects"),QStringList(m_hiddenProjects.values()));
     }
 
     void forgetProject(const QString &path)
@@ -1427,7 +1451,7 @@ private:
 
     void addProject(const Project &project)
     {
-        if(project.path.isEmpty())return;
+        if(project.path.isEmpty() || projectIsHidden(project.path))return;
         const QString key=projectKey(project.path);
         auto found=m_projectItems.find(key);
         if(found!=m_projectItems.end()) {
@@ -1943,6 +1967,7 @@ private:
     bool m_lastAccess=false;
     SortOrder m_sortOrder=Newest;
     QSet<QString> m_starred;
+    QSet<QString> m_hiddenProjects;
     QPointer<MobileTransientPanel> m_projectMenu;
     bool m_restoringVersion=false;
     std::shared_ptr<std::atomic_bool> m_recoveryCopyCancelled=
