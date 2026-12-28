@@ -389,8 +389,10 @@ public:
                     QVector<MobileProjectIndexEntry> recent;
                     recent.reserve(paths.size());
                     for(const QString &project:paths) {
+                        const QString name=MobileSavedVersionArchive::projectName(project);
+                        if(!isIndexedProject(project,name))continue;
                         recent.append({project,
-                            MobileSavedVersionArchive::projectName(project),
+                            name,
                             MobileSavedVersionArchive::projectModified(project),
                             QStringLiteral("recent")});
                     }
@@ -1127,10 +1129,15 @@ private:
         return MobileSavedVersionArchive::isKritaProjectName(QFileInfo(path).fileName());
     }
 
-    static bool isIndexedProject(const QString &path)
+    static bool isIndexedProject(const QString &path,const QString &title=QString())
     {
-        return isKra(path) || MobileNativeDocumentPathPolicy::isPhotoshopDocumentName(
-            QFileInfo(path).fileName());
+        const auto supported=[](const QString &name) {
+            return isKra(name) || MobileNativeDocumentPathPolicy::isPhotoshopDocumentName(
+                QFileInfo(name).fileName());
+        };
+        // SAF document IDs often have no filename extension. Their provider
+        // display name identifies a drawing; the opaque URI cannot do so.
+        return supported(path) || (MobileNativeDocumentPathPolicy::isProviderUri(path) && supported(title));
     }
 
     static bool hasAllFilesAccess()
@@ -1326,10 +1333,13 @@ private:
                 if(it->m_url.isEmpty())continue;
                 const QString path=it->m_url.isLocalFile()?
                     it->m_url.toLocalFile():it->m_url.toString();
-                if(MobileDraftRecovery::isDraft(path) || !isIndexedProject(path))continue;
+                if(MobileDraftRecovery::isDraft(path))continue;
                 const auto known=indexed.value(projectKey(path));
-                const QString name=!known.title.isEmpty()?known.title:
+                QString name=!known.title.isEmpty()?known.title:
                     it->m_displayName.isEmpty()?QFileInfo(path).fileName():it->m_displayName;
+                if(!isIndexedProject(path,name) && MobileNativeDocumentPathPolicy::isProviderUri(path))
+                    name=MobileSavedVersionArchive::projectName(path);
+                if(!isIndexedProject(path,name))continue;
                 const qint64 modified=qMax(known.modified,
                     MobileSavedVersionArchive::projectModified(path));
                 addProject({path,name,modified,{}});
@@ -1345,7 +1355,7 @@ private:
             // is saved back to disk.
             const auto indexed=MobileProjectIndex::load();
             for(const auto &e:indexed)
-                addProject({e.path,e.title,e.modified,{}});
+                if(isIndexedProject(e.path,e.title))addProject({e.path,e.title,e.modified,{}});
             // Always include Krita's Recent files in All Projects so SAF
             // documents that live outside the scan roots are never missing.
             {
@@ -1354,10 +1364,13 @@ private:
                     if(it->m_url.isEmpty())continue;
                     const QString p=it->m_url.isLocalFile()?
                         it->m_url.toLocalFile():it->m_url.toString();
-                    if(p.isEmpty() || MobileDraftRecovery::isDraft(p) || !isIndexedProject(p))continue;
+                    if(p.isEmpty() || MobileDraftRecovery::isDraft(p))continue;
                     const auto *known=m_projectItems.value(projectKey(p));
-                    const QString name=known?known->data(Qt::UserRole+3).toString():
+                    QString name=known?known->data(Qt::UserRole+3).toString():
                         it->m_displayName.isEmpty()?QFileInfo(p).fileName():it->m_displayName;
+                    if(!isIndexedProject(p,name) && MobileNativeDocumentPathPolicy::isProviderUri(p))
+                        name=MobileSavedVersionArchive::projectName(p);
+                    if(!isIndexedProject(p,name))continue;
                     const qint64 mod=qMax(known?known->data(Qt::UserRole+1).toLongLong():0,
                         MobileSavedVersionArchive::projectModified(p));
                     addProject({p,name,mod,{}});
