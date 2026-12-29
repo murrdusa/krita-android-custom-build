@@ -61,8 +61,7 @@ public:
         panel->anchorTo(nullptr,QSize(525,600));
         const QPointer<QWidget> formHost(owner);
         panel->fitGeometry=[formHost](const QRect &requested) {
-            auto *input=QGuiApplication::inputMethod();
-            if(!formHost || !input->isVisible())return requested;
+            if(!formHost)return requested;
             // Qt's pinned IME bridge mixes display/window geometry in
             // freeform mode. Query Android's actual visible content instead.
             const auto value=QAndroidJniObject::callStaticObjectMethod(
