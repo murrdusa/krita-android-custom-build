@@ -2394,6 +2394,16 @@ install(FILES org.kde.krita.desktop''',
         content.getWindowVisibleDisplayFrame(visible);
         if (!visible.intersect(origin[0], origin[1], origin[0] + content.getWidth(), origin[1] + content.getHeight())) return "";
         visible.offset(-origin[0], -origin[1]);
+        // Modern freeform windows may retain an unresized visible frame.
+        // IME insets describe the obscured portion of this window directly.
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsets insets = content.getRootWindowInsets();
+            if (insets != null && insets.isVisible(android.view.WindowInsets.Type.ime())) {
+                int bottom = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                visible.bottom = Math.min(visible.bottom, content.getHeight() - bottom);
+            }
+        }
+        if (visible.isEmpty()) return "";
         return visible.left + "," + visible.top + "," + visible.width() + "," + visible.height();
     }
 
