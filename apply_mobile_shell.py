@@ -2383,6 +2383,20 @@ install(FILES org.kde.krita.desktop''',
         scheduleStudioFullscreen();
     }
 
+    public static String studioVisibleContentRect() {
+        MainActivity activity = tabletPermissionActivity;
+        if (activity == null) return "";
+        android.view.View content = activity.findViewById(android.R.id.content);
+        if (content == null || content.getWidth() <= 0 || content.getHeight() <= 0) return "";
+        int[] origin = new int[2];
+        content.getLocationOnScreen(origin);
+        android.graphics.Rect visible = new android.graphics.Rect();
+        content.getWindowVisibleDisplayFrame(visible);
+        if (!visible.intersect(origin[0], origin[1], origin[0] + content.getWidth(), origin[1] + content.getHeight())) return "";
+        visible.offset(-origin[0], -origin[1]);
+        return visible.left + "," + visible.top + "," + visible.width() + "," + visible.height();
+    }
+
     public static String studioCutoutRects() {
         MainActivity activity = tabletPermissionActivity;
         if (activity == null || Build.VERSION.SDK_INT < 28) return "";

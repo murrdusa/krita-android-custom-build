@@ -36,29 +36,19 @@ protected:
     }
 };
 namespace MobileMenuContent {
-inline QRect logicalKeyboardRect(const QRectF &native,qreal pixelRatio,const QPoint &hostOffset={},const QSize &windowSize={}) {
+inline QRect logicalWindowRect(const QRectF &native,qreal pixelRatio,const QPoint &hostOffset={}) {
     const qreal scale=pixelRatio>0?pixelRatio:1;
-    QRect result=QRectF(native.x()/scale,native.y()/scale,native.width()/scale,native.height()/scale)
+    return QRectF(native.x()/scale,native.y()/scale,native.width()/scale,native.height()/scale)
         .translated(-hostOffset).toAlignedRect();
-    // The pinned Android bridge mixes screen X/display height with window Y
-    // in freeform mode. A docked IME spans the window: retain its local top
-    // edge and normalize the other edges to that window, not the display.
-    if(!result.isEmpty() && windowSize.isValid() && result.width()*10>=windowSize.width()*9) {
-        result.setLeft(-hostOffset.x());
-        result.setRight(windowSize.width()-hostOffset.x()-1);
-        result.setBottom(windowSize.height()-hostOffset.y()-1);
-    }
-    return result;
 }
 
-// Keep a form's fixed actions above a docked keyboard. Floating keyboards
-// should not collapse the whole form, and unrelated windows are unchanged.
-inline QRect fitAboveKeyboard(const QRect &requested,const QRect &bounds,const QRect &keyboard) {
-    const QRect overlap=bounds.intersected(keyboard);
-    if(overlap.isEmpty() || overlap.width()<bounds.width()/2 ||
-       keyboard.bottom()<bounds.bottom()-2)return requested;
-    QRect room=bounds.adjusted(8,8,-8,-8);
-    room.setBottom(qMin(room.bottom(),overlap.top()-8));
+// Floating keyboards leave the visible content frame unchanged. A docked
+// keyboard reduces it; keep fixed form actions inside that remaining area.
+inline QRect fitInVisibleArea(const QRect &requested,const QRect &bounds,const QRect &visible) {
+    if(!visible.isValid())return requested;
+    const QRect available=bounds.intersected(visible);
+    if(available==bounds)return requested;
+    const QRect room=available.adjusted(8,8,-8,-8);
     if(!room.isValid())return requested;
     const QSize size=requested.size().boundedTo(room.size());
     return QRect(QPoint(qBound(room.left(),requested.left(),room.right()-size.width()+1),

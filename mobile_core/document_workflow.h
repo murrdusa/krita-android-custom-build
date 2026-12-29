@@ -12,6 +12,7 @@
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QInputMethod>
+#include <QAndroidJniObject>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QWindow>
@@ -62,12 +63,17 @@ public:
         panel->fitGeometry=[formHost](const QRect &requested) {
             auto *input=QGuiApplication::inputMethod();
             if(!formHost || !input->isVisible())return requested;
+            // Qt's pinned IME bridge mixes display/window geometry in
+            // freeform mode. Query Android's actual visible content instead.
+            const auto value=QAndroidJniObject::callStaticObjectMethod(
+                "org/krita/android/MainActivity","studioVisibleContentRect","()Ljava/lang/String;");
+            if(!formHost || !value.isValid())return requested;
+            const auto fields=value.toString().split(QLatin1Char(','));
+            if(fields.size()!=4)return requested;
+            const QRectF native(fields[0].toInt(),fields[1].toInt(),fields[2].toInt(),fields[3].toInt());
             const QPoint offset=formHost->mapTo(formHost->window(),QPoint());
-            // Krita's pinned Android Qt bridge returns native-pixel geometry.
-            // QWidget layouts use device-independent window coordinates.
-            const QRect keyboard=MobileMenuContent::logicalKeyboardRect(
-                input->keyboardRectangle(),formHost->devicePixelRatioF(),offset,formHost->window()->size());
-            return MobileMenuContent::fitAboveKeyboard(requested,formHost->rect(),keyboard);
+            const QRect visible=MobileMenuContent::logicalWindowRect(native,formHost->devicePixelRatioF(),offset);
+            return MobileMenuContent::fitInVisibleArea(requested,formHost->rect(),visible);
         };
         QObject::connect(QGuiApplication::inputMethod(),&QInputMethod::visibleChanged,
                          panel,&MobileTransientPanel::reposition);
