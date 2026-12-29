@@ -17,6 +17,81 @@ def one(source, old, new, label):
         raise RuntimeError(f"Mobile shell {label}: expected 1 anchor, got {count}")
     return source.replace(old,new,1)
 
+def optimize_liquify_worker(source):
+    """Keep mesh snapshots cheap; build spatial indexes only for brush queries.
+
+    Native preview jobs copy ToolTransformArgs repeatedly. Their mesh vectors
+    are already implicitly shared, but the two quadtrees were deeply copied
+    at every hop even though rendering only reads the vectors.
+    """
+    source=one(source,"    QRect srcBounds;\n\n    QVector<QPointF> originalPoints;",'''    Private(const Private &rhs)
+        : srcBounds(rhs.srcBounds)
+        , originalPoints(rhs.originalPoints)
+        , transformedPoints(rhs.transformedPoints)
+        , originalPointsContainer(rhs.srcBounds)
+        , transformedPointsContainer(rhs.srcBounds)
+        , accumulatedBrushStrokes(rhs.accumulatedBrushStrokes)
+        , progress(rhs.progress)
+        , pixelPrecision(rhs.pixelPrecision)
+        , gridSize(rhs.gridSize)
+    {
+    }
+
+    QRect srcBounds;
+
+    QVector<QPointF> originalPoints;''',"lazy Liquify snapshot indexes")
+    source=one(source,"    void preparePoints();",'''    bool originalIndexValid = false;
+    bool transformedIndexValid = false;
+
+    void ensureOriginalIndex() {
+        if (!originalIndexValid) {
+            originalPointsContainer.initializeWith(originalPoints);
+            originalIndexValid = true;
+        }
+    }
+    void ensureTransformedIndex() {
+        if (!transformedIndexValid) {
+            transformedPointsContainer.initializeWith(transformedPoints);
+            transformedIndexValid = true;
+        }
+    }
+
+    void preparePoints();''',"Liquify query index materialization")
+    source=one(source,"    transformedPointsContainer.initializeWithGridPoints(srcBounds, pixelPrecision);",
+        "    transformedPointsContainer.initializeWithGridPoints(srcBounds, pixelPrecision);\n    originalIndexValid = transformedIndexValid = true;",
+        "mark initial Liquify indexes ready")
+    source=one(source,"    m_d->transformedPointsContainer.findAllInRange(indexes, base, maxDist);",
+        "    m_d->ensureTransformedIndex();\n    m_d->transformedPointsContainer.findAllInRange(indexes, base, maxDist);",
+        "materialize copied Liquify undo index")
+    source=one(source,"    transformedPointsContainer.findAllInRange(indexes, base, maxDist);",
+        "    ensureTransformedIndex();\n    transformedPointsContainer.findAllInRange(indexes, base, maxDist);",
+        "materialize copied Liquify buildup index")
+    source=one(source,"    originalPointsContainer.findAllInRange(indexes, base, maxDist);",
+        "    ensureOriginalIndex();\n    ensureTransformedIndex();\n    originalPointsContainer.findAllInRange(indexes, base, maxDist);",
+        "materialize copied Liquify wash indexes")
+    source=one(source,"        m_d->originalPointsContainer.movePoint(i, m_d->originalPoints[i], m_d->originalPoints[i] + offset);",
+        "        if (m_d->originalIndexValid) m_d->originalPointsContainer.movePoint(i, m_d->originalPoints[i], m_d->originalPoints[i] + offset);",
+        "keep lazy Liquify source translation lazy")
+    old="        m_d->transformedPointsContainer.movePoint(i, m_d->transformedPoints[i], m_d->transformedPoints[i] + offset);"
+    if source.count(old)!=2:raise RuntimeError("Expected two Liquify destination translation anchors")
+    source=source.replace(old,"        if (m_d->transformedIndexValid) m_d->transformedPointsContainer.movePoint(i, m_d->transformedPoints[i], m_d->transformedPoints[i] + offset);")
+    source=one(source,"    QRect resultRect = m_d->transformedPointsContainer.exactBounds().toRect();",'''    QRectF bounds;
+    if (m_d->transformedIndexValid) {
+        bounds = m_d->transformedPointsContainer.exactBounds();
+    } else {
+        for (const QPointF &point : qAsConst(m_d->transformedPoints)) {
+            KisAlgebra2D::accumulateBounds(point, &bounds);
+        }
+    }
+    QRect resultRect = bounds.toRect();''',"read snapshot Liquify bounds without rebuilding trees")
+    source=one(source,"    m_d->srcBounds = t.mapRect(m_d->srcBounds);",
+        "    m_d->srcBounds = t.mapRect(m_d->srcBounds);\n    m_d->originalIndexValid = m_d->transformedIndexValid = false;",
+        "invalidate spatial indexes after whole-mesh mapping")
+    source=one(source,"        m_d->originalPointsContainer.movePoint(i, m_d->originalPoints[i], t.map(m_d->originalPoints[i]));\n        m_d->transformedPointsContainer.movePoint(i, m_d->transformedPoints[i], t.map(m_d->transformedPoints[i]));",
+        "        // Preview scaling needs mesh points, not mutable brush indexes.",
+        "avoid rebuilding and moving spatial trees for LoD preview copies")
+    return source
+
 def redirect_android_engine_method(source:str, return_type:str, name:str, android_body:str):
     """Move Android resource/registry setup into a standalone engine TU.
 
@@ -3811,6 +3886,8 @@ void KisToolTransform::slotRestartTransform()""","retarget only an untouched Tra
 #endif
         paintToolOutline(&gc, mappedOutline);""","thin native Liquify radius outline")
     transform_source.write_text(transform,encoding="utf-8")
+    liquify_worker=root/"libs/image/kis_liquify_transform_worker.cpp"
+    liquify_worker.write_text(optimize_liquify_worker(liquify_worker.read_text(encoding="utf-8")),encoding="utf-8")
     node_manager_header=root/"libs/ui/kis_node_manager.h"
     node_manager=one(node_manager_header.read_text(encoding="utf-8"),
         "    void slotNonUiActivatedNode(KisNodeSP node);",

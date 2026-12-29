@@ -13,7 +13,7 @@ if ! command -v c++ >/dev/null || ! command -v pkg-config >/dev/null ||
        docker exec "$KRITA_QT_TEST_CONTAINER" pkg-config --exists Qt5Widgets 2>/dev/null; then
         fixture=/home/appimage/persistent/remote-lifecycle-checks
         docker exec "$KRITA_QT_TEST_CONTAINER" mkdir -p "$fixture"
-        tar -C "$repo" -cf - mobile_core tests | docker exec -i "$KRITA_QT_TEST_CONTAINER" tar -xf - -C "$fixture"
+        tar -C "$repo" -cf - mobile_core tests apply_mobile_shell.py | docker exec -i "$KRITA_QT_TEST_CONTAINER" tar -xf - -C "$fixture"
         exec docker exec "$KRITA_QT_TEST_CONTAINER" bash "$fixture/tests/run_mobile_lifecycle_smoke.sh" "$fixture/state"
     fi
     echo "Native Qt lifecycle tests: NOT RUN (Qt5Widgets host development libraries unavailable)"
@@ -25,6 +25,9 @@ fi
 # while docs-only watcher ticks do not recompile unchanged desktop tests.
 inputs=(
     "$repo/tests/run_mobile_lifecycle_smoke.sh"
+    "$repo/apply_mobile_shell.py"
+    "$repo/tests/run_liquify_snapshot_regression.py"
+    "$repo/tests/qt_liquify_snapshot_fixture.cpp"
     "$repo/tests/qt_toolbar_startup.cpp"
     "$repo"/mobile_core/*.h
     "$repo/tests/qt_native_view_stack.cpp"
@@ -110,6 +113,13 @@ python3 "$repo/tests/run_color_picker_regression.py"
 python3 "$repo/tests/run_layer_options_regression.py"
 python3 "$repo/tests/run_layer_refresh_regression.py"
 python3 "$repo/tests/run_home_file_menu_regression.py"
+native_count=27
+if python3 "$repo/tests/run_liquify_snapshot_regression.py"; then
+    native_count=28
+else
+    native_result=$?
+    if [[ "$native_result" != 77 ]]; then exit "$native_result"; fi
+fi
 printf '%s\n' "$fingerprint" > "$stamp.tmp"
 mv "$stamp.tmp" "$stamp"
-echo "Native Qt lifecycle tests: PASS (27 executables; exact source fingerprint $fingerprint)"
+echo "Native Qt lifecycle tests: PASS ($native_count executables; exact source fingerprint $fingerprint)"
